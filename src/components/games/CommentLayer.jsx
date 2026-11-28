@@ -41,6 +41,10 @@ function findSentenceElements(articleSlug) {
     .filter((element) => element.dataset.commentArticle === articleSlug);
 }
 
+function compactAuthorLabel(authorId) {
+  return authorId === 'person-2' ? '猪' : '我';
+}
+
 function CommentEntry({ comment, canEdit, editing, editingBody, busy, onEdit, onSave, onCancel, onDelete }) {
   const side = comment.authorId === 'person-2' ? 'is-bb' : 'is-pp';
   if (editing) {
@@ -57,7 +61,7 @@ function CommentEntry({ comment, canEdit, editing, editingBody, busy, onEdit, on
   return (
     <span className={`comment-entry ${side}`}>
       <span className="comment-bubble">
-        <span className="comment-entry-meta"><span className="comment-entry-author"><i aria-hidden="true">{comment.authorName?.slice(0, 1) || '♡'}</i><strong>{comment.authorName}</strong></span><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}</time></span>
+        <span className="comment-entry-meta"><span className="comment-entry-author" title={comment.authorName} aria-label={`留言者 ${comment.authorName}`}><i aria-hidden="true">{compactAuthorLabel(comment.authorId)}</i><strong>{compactAuthorLabel(comment.authorId)}</strong></span><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}</time></span>
         <span className="comment-entry-body">{comment.body}</span>
         {canEdit && <span className="comment-entry-actions"><button type="button" onClick={onEdit}>修改</button><button type="button" onClick={onDelete}>删除</button></span>}
       </span>
@@ -97,7 +101,7 @@ function InlineThread({ anchorKey, comments, selected, me, loginOpen, password, 
         <div className="comment-thread-composer">
           {me ? (
             <form onSubmit={(event) => onSubmit(event, anchorKey)}>
-              <div className="comment-composer-user"><span>以 {me.name} 的身份留言</span><button type="button" onClick={onLogout} disabled={busy}>退出</button></div>
+              <div className="comment-composer-user"><span>以 {compactAuthorLabel(me.id)} 留言</span><button type="button" onClick={onLogout} disabled={busy}>退出</button></div>
               <textarea value={draft} onChange={(event) => onDraft(event.target.value)} maxLength={2000} placeholder="写一句想留在这里的话" aria-label="留言内容" />
               <div className="comment-composer-footer"><span>{draft.length}/2000</span><button type="submit" disabled={busy || !draft.trim()}>发布留言</button></div>
             </form>

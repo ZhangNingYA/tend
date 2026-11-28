@@ -33,15 +33,18 @@
 .comment-thread {
   display: block;
   width: min(100%, 610px);
-  margin: 7px 0 18px;
-  padding: 0;
-  background: transparent;
+  margin: 10px 0 22px;
+  padding: 11px 14px 13px;
+  border: 1px solid rgba(180, 192, 182, .48);
+  border-radius: 12px;
+  background: rgba(248, 249, 246, .72);
   color: #5d5147;
   font: 13px/1.65 -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
 .comment-thread.is-active {
-  box-shadow: none;
+  border-color: rgba(168, 184, 171, .7);
+  box-shadow: 0 5px 14px rgba(90, 100, 88, .06);
 }
 
 .comment-thread-head {
@@ -49,11 +52,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 22px;
-  color: #967f6e;
+  min-height: 24px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(180, 192, 182, .4);
+  color: #718076;
   font-size: 11px;
 }
 
+.comment-thread-label::before { margin-right: 6px; color: #91a89a; content: '✦'; }
 .comment-thread-label { letter-spacing: .03em; }
 .comment-thread-open,
 .comment-entry-actions button,

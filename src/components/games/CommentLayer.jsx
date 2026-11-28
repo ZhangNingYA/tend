@@ -49,34 +49,38 @@ function formatDate(value) {
 function CommentEntry({ comment, canEdit, editing, editingBody, busy, onEdit, onEditBody, onSave, onCancel, onDelete }) {
   if (editing) {
     return (
-      <li className="comment-entry comment-entry-editing">
-        <form onSubmit={onSave}>
-          <textarea value={editingBody} onChange={(event) => onEditBody(event.target.value)} maxLength={2000} autoFocus aria-label="修改留言" />
-          <div className="comment-form-actions">
-            <button className="comment-button comment-button-primary" type="submit" disabled={busy}>保存</button>
-            <button className="comment-button" type="button" onClick={onCancel}>取消</button>
-          </div>
-        </form>
+      <li className={`comment-entry ${canEdit ? 'is-own' : 'is-other'} comment-entry-editing`}>
+        <div className="comment-bubble">
+          <form onSubmit={onSave}>
+            <textarea value={editingBody} onChange={(event) => onEditBody(event.target.value)} maxLength={2000} autoFocus aria-label="修改留言" />
+            <div className="comment-form-actions">
+              <button className="comment-button comment-button-primary" type="submit" disabled={busy}>保存</button>
+              <button className="comment-button" type="button" onClick={onCancel}>取消</button>
+            </div>
+          </form>
+        </div>
       </li>
     );
   }
 
   return (
-    <li className="comment-entry">
-      <div className="comment-entry-meta">
-        <strong>{comment.authorName}</strong>
-        <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
-      </div>
-      <p className="comment-entry-body">{comment.body}</p>
-      {canEdit && (
-        <div className="comment-entry-actions">
-          <button className="comment-button" type="button" onClick={onEdit}>修改</button>
-          <button className="comment-button comment-button-danger" type="button" onClick={onDelete}>删除</button>
+    <li className={`comment-entry ${canEdit ? 'is-own' : 'is-other'}`}>
+      <div className="comment-bubble">
+        <div className="comment-entry-meta">
+          <span className="comment-entry-author"><i aria-hidden="true">{comment.authorName?.slice(0, 1) || '♡'}</i><strong>{comment.authorName}</strong></span>
+          <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
         </div>
-      )}
-    </li>
-  );
-}
+        <p className="comment-entry-body">{comment.body}</p>
+        {canEdit && (
+          <div className="comment-entry-actions">
+            <button className="comment-button" type="button" onClick={onEdit}>修改</button>
+            <button className="comment-button comment-button-danger" type="button" onClick={onDelete}>删除</button>
+          </div>
+        )}
+      </div>
+      </li>
+    );
+  }
 
 function LoginForm({ password, busy, onPassword, onLogin }) {
   return (

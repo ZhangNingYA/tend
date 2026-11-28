@@ -74,22 +74,24 @@
 
 .comment-thread-list { display: flex; flex-direction: column; gap: 13px; margin-top: 7px; }
 .comment-entry { display: flex; width: fit-content; max-width: 76%; padding: 0; }
-.comment-entry.is-own { align-self: flex-start; }
-.comment-entry.is-other { align-self: flex-end; }
-.comment-bubble { position: relative; display: block; padding: 10px 13px; border: 1px solid #e1d8cd; border-radius: 16px 16px 16px 4px; background: #f4eee7; color: #514942; box-shadow: 0 4px 10px rgba(75,53,38,.045); }
-.comment-entry.is-own .comment-bubble { border-color: color-mix(in srgb, var(--book-accent, #97594f) 34%, #e7d7cd); border-radius: 16px 16px 16px 4px; background: color-mix(in srgb, var(--book-accent, #97594f) 90%, #c47e68); color: #fffaf4; }
-.comment-entry.is-own .comment-bubble::before, .comment-entry.is-other .comment-bubble::after { position: absolute; bottom: 2px; width: 11px; height: 11px; content: ''; transform: skewY(35deg); }
-.comment-entry.is-own .comment-bubble::before { left: -5px; border-bottom: 1px solid color-mix(in srgb, var(--book-accent, #97594f) 34%, #e7d7cd); border-left: 1px solid color-mix(in srgb, var(--book-accent, #97594f) 34%, #e7d7cd); background: color-mix(in srgb, var(--book-accent, #97594f) 90%, #c47e68); }
-.comment-entry.is-other .comment-bubble { border-radius: 16px 16px 4px 16px; }
-.comment-entry.is-other .comment-bubble::after { right: -5px; border-right: 1px solid #e1d8cd; border-bottom: 1px solid #e1d8cd; background: #f4eee7; transform: skewY(-35deg); }
+.comment-entry.is-bb { align-self: flex-start; }
+.comment-entry.is-pp { align-self: flex-end; }
+.comment-bubble { position: relative; display: block; padding: 9px 12px; border: 1px solid #dce7df; border-radius: 15px 15px 15px 4px; background: #f0f5f1; color: #526158; box-shadow: 0 3px 9px rgba(75,53,38,.025); }
+.comment-entry.is-pp .comment-bubble { border-color: #ecdcd5; border-radius: 15px 15px 4px 15px; background: #fbf2ee; color: #68564e; }
+.comment-entry.is-bb .comment-bubble::before, .comment-entry.is-pp .comment-bubble::after { position: absolute; bottom: 2px; width: 10px; height: 10px; content: ''; transform: skewY(35deg); }
+.comment-entry.is-bb .comment-bubble::before { left: -5px; border-bottom: 1px solid #dce7df; border-left: 1px solid #dce7df; background: #f0f5f1; }
+.comment-entry.is-pp .comment-bubble::after { right: -5px; border-right: 1px solid #ecdcd5; border-bottom: 1px solid #ecdcd5; background: #fbf2ee; transform: skewY(-35deg); }
 .comment-entry-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: #806e60; font-size: 11px; }
 .comment-entry-author { display: inline-flex; align-items: center; gap: 6px; }
 .comment-entry-author i { display: inline-grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: #d9c7b7; color: #725848; font-size: 10px; font-style: normal; }
 .comment-entry-meta time { color: #ad9e91; font-size: 10px; }
 .comment-entry-body { display: block; margin-top: 4px; color: #514942; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.comment-entry.is-own .comment-entry-meta, .comment-entry.is-own .comment-entry-body { color: #fffaf4; }
-.comment-entry.is-own .comment-entry-meta time { color: rgba(255,250,244,.72); }
-.comment-entry.is-own .comment-entry-author i { background: rgba(255,255,255,.23); color: #fffaf4; }
+.comment-entry.is-bb .comment-entry-meta { color: #6c7d72; }
+.comment-entry.is-bb .comment-entry-meta time { color: #9cac9f; }
+.comment-entry.is-pp .comment-entry-meta { color: #80675d; }
+.comment-entry.is-pp .comment-entry-meta time { color: #b39a90; }
+.comment-entry.is-bb .comment-entry-author i { background: #d7e5da; color: #587060; }
+.comment-entry.is-pp .comment-entry-author i { background: #eedbd3; color: #86665b; }
 .comment-entry-actions { display: flex; gap: 12px; margin-top: 5px; font-size: 11px; }
 .comment-entry-editing form { display: block; }
 .comment-thread-composer { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--book-rule, #dcd5c8) 75%, transparent); }

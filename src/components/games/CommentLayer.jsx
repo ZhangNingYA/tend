@@ -42,9 +42,10 @@ function findSentenceElements(articleSlug) {
 }
 
 function CommentEntry({ comment, canEdit, editing, editingBody, busy, onEdit, onSave, onCancel, onDelete }) {
+  const side = comment.authorId === 'person-2' ? 'is-bb' : 'is-pp';
   if (editing) {
     return (
-      <span className={`comment-entry ${canEdit ? 'is-own' : 'is-other'} comment-entry-editing`}>
+      <span className={`comment-entry ${side} comment-entry-editing`}>
         <span className="comment-bubble"><form onSubmit={onSave}>
           <textarea value={editingBody} onChange={(event) => onEdit(event.target.value)} maxLength={2000} autoFocus aria-label="修改留言" />
           <span className="comment-form-actions"><button type="submit" disabled={busy}>保存</button><button type="button" onClick={onCancel}>取消</button></span>
@@ -54,7 +55,7 @@ function CommentEntry({ comment, canEdit, editing, editingBody, busy, onEdit, on
   }
 
   return (
-    <span className={`comment-entry ${canEdit ? 'is-own' : 'is-other'}`}>
+    <span className={`comment-entry ${side}`}>
       <span className="comment-bubble">
         <span className="comment-entry-meta"><span className="comment-entry-author"><i aria-hidden="true">{comment.authorName?.slice(0, 1) || '♡'}</i><strong>{comment.authorName}</strong></span><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}</time></span>
         <span className="comment-entry-body">{comment.body}</span>

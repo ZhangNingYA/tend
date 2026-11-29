@@ -42,7 +42,7 @@ function findSentenceElements(articleSlug) {
 }
 
 function compactAuthorLabel(authorId) {
-  return authorId === 'person-2' ? '猪' : '我';
+  return authorId === 'person-2' ? '猪猪的' : '猪猪';
 }
 
 function CommentEntry({ comment, canEdit, editing, editingBody, busy, onEdit, onSave, onCancel, onDelete }) {

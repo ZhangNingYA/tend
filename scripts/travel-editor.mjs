@@ -19,6 +19,16 @@ const defaultMeta = {
   description: '海鸥、晚风、斗南和七天里舍不得分开的我们。',
 };
 
+const daySpecs = [
+  ['第一天', '惊喜抵达，终于见到你'],
+  ['第二天', '海底捞、宫崎骏和海埂大坝'],
+  ['第三天', '海鸥、滇池和一起散步'],
+  ['第四天', '分别去上课，晚上再去斗南'],
+  ['第五天', '第一次一起做饭'],
+  ['第六天', '七彩云南欢乐世界'],
+  ['第七天', '舍不得分别的一天'],
+];
+
 async function exists(path) {
   try {
     await access(path);
@@ -42,10 +52,48 @@ function parseDraftFile(value) {
   return { meta, draft: match[2] };
 }
 
+function sentenceLines(value) {
+  const sentences = value.replace(/\s+/g, ' ').trim()
+    .split(/(?<=[。！？!?])/u)
+    .map(item => item.trim())
+    .filter(Boolean);
+  const result = [];
+  for (const sentence of sentences) {
+    let current = '';
+    for (const word of sentence.split(' ')) {
+      if (!word) continue;
+      const next = current ? `${current} ${word}` : word;
+      if (current && next.length > 90) {
+        result.push(current);
+        current = word;
+      } else {
+        current = next;
+      }
+    }
+    if (current) result.push(current);
+  }
+  return result.join('\n');
+}
+
+function formatTravelSource(source) {
+  const lines = source.replace(/\r\n/g, '\n').split('\n').map(item => item.trim()).filter(Boolean);
+  const hook = lines.shift() || '晚上带着苹果玉米去找我的🐷，偷偷。';
+  const body = lines.join('\n');
+  const markers = ['第二天16号', '第三天', '第四天准备退房了', '第五天', '第六天', '第七天'];
+  const starts = [0, ...markers.map(marker => body.indexOf(marker)).filter(index => index >= 0)];
+  const days = starts.map((start, index) => body.slice(start, starts[index + 1] ?? body.length).trim());
+  const firstDay = days[0]?.startsWith(hook) ? days[0].slice(hook.length).trim() : days[0];
+  const sections = [firstDay, ...days.slice(1)].filter(Boolean).map((day, index) => {
+    const [label, title] = daySpecs[index];
+    return `## ${label}｜${title}\n\n${sentenceLines(day)}`;
+  });
+  return `# ${defaultMeta.title}\n\n**时间：${defaultMeta.date.replace(' — ', '—')}**\n\n**地点：${defaultMeta.place}**\n\n${defaultMeta.description}\n\n> ${hook}\n\n---\n\n${sections.join('\n\n')}`;
+}
+
 async function readEditorState() {
   const source = await readFile(sourcePath, 'utf8');
   const saved = await exists(draftPath) ? parseDraftFile(await readFile(draftPath, 'utf8')) : null;
-  return { source, draft: saved?.draft || source, meta: saved?.meta || defaultMeta };
+  return { source, draft: saved?.draft || formatTravelSource(source), formattedDraft: formatTravelSource(source), meta: saved?.meta || defaultMeta };
 }
 
 function json(response, status, body) {

@@ -1,4 +1,5 @@
 import diarySource from '../我和猪猪的旅行日记_2026年7月至10月.md?raw';
+import kunmingSource from '../我和猪猪的旅行日记_2026年11月.md?raw';
 
 export interface DiaryBlock {
   kind: 'paragraph' | 'subheading' | 'quote';
@@ -120,6 +121,18 @@ export const memoryPhotos: Record<string, MemoryPhoto> = {
     name: 'taishan-view', alt: '从泰山望出去的层叠山峦',
     caption: '以前觉得很远的地方，我们真的一起到了。', width: 1600, height: 1200,
   },
+  kunmingDianchi: {
+    name: 'kunming-dianchi', alt: '昆明滇池开阔的湖面与远处的西山',
+    caption: '滇池 · 和你一起吹过的风', width: 1280, height: 960,
+    source: 'https://commons.wikimedia.org/wiki/File:20260222_Kunming_Dianchi_Lake,_looking_at_the_West_Mountain_from_the_East_Bank.jpg',
+    author: 'Ngguls', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  },
+  kunmingDounan: {
+    name: 'kunming-dounan', alt: '斗南花卉电子交易中心的室内花市',
+    caption: '斗南 · 你带我看的昆明夜晚', width: 1280, height: 963,
+    source: 'https://commons.wikimedia.org/wiki/File:斗南花卉电子交易中心01.jpg',
+    author: '瑞丽江的河水', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  },
 };
 
 export const tripMeta = [
@@ -149,6 +162,15 @@ export const tripMeta = [
     quote: '也许以后，我们还会遇到许多看起来遥不可及的事情，但只要两个人一起努力，也都能够慢慢抵达。',
     photo: memoryPhotos.taian,
     dayNotes: ['有一只精心准备的贴心猪', '这次，臭猪居然爬得比我快', '哪里都不去，就这样照顾你', '还有好多话，舍不得说完'],
+  },
+  {
+    id: 'kunming', slug: 'kunming-trip', number: '04', city: '昆明', english: 'KUNMING',
+    title: '和你在昆明，\n七天还不够。', date: '2026.11.15 — 11.21', month: 'NOV', day: '15',
+    place: '云南 · 昆明', duration: '七天六晚', theme: '海鸥、斗南和舍不得分别的七天',
+    intro: '带着苹果、玉米和偷偷准备好的巧克力去见你。七天里，我们看海鸥、逛滇池、一起做饭，也把每一次分别都抱得久了一点。',
+    quote: '这七天过得太快了。我们一起做了很多普通的小事，却还是觉得时间不够。',
+    photo: memoryPhotos.kunmingDianchi,
+    dayNotes: ['终于又见到你', '一起去看滇池的晚风', '海鸥会记住我们的手', '晚上再去斗南看花', '第一次一起做饭', '一起把游乐园玩到天黑', '舍不得分别的一天'],
   },
 ] as const;
 
@@ -194,8 +216,23 @@ function parseManuscript(source: string) {
   return { entries, afterword, introduction };
 }
 
+function parseTripManuscript(source: string) {
+  return source.replace(/\r\n/g, '\n').split(/\n(?=## )/).slice(1).map((section) => {
+    const [heading, ...body] = section.trim().split('\n');
+    const [date, ...title] = heading.replace(/^## /, '').split('｜');
+    return {
+      date,
+      title: title.join('｜'),
+      blocks: body.join('\n').split(/\n\s*\n/).map((paragraph) => paragraph.trim())
+        .filter((paragraph) => paragraph && paragraph !== '---').map(makeBlock),
+    };
+  });
+}
+
 const manuscript = parseManuscript(diarySource);
-export const trips = tripMeta.map((meta, index) => ({ ...meta, days: manuscript.entries[index] }));
+const kunmingDays = parseTripManuscript(kunmingSource);
+if (kunmingDays.length !== 7) throw new Error('昆明旅行原稿的章节结构已改变，请检查七天日记。');
+export const trips = tripMeta.map((meta, index) => ({ ...meta, days: index < manuscript.entries.length ? manuscript.entries[index] : kunmingDays }));
 export const travelAfterword = manuscript.afterword;
 export const travelIntroduction = manuscript.introduction;
 

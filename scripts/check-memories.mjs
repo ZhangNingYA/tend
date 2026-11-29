@@ -7,6 +7,7 @@ import sharp from 'sharp';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 const manuscript = await read('src/我和猪猪的旅行日记_2026年7月至10月.md');
+const kunmingManuscript = await read('src/我和猪猪的旅行日记_2026年11月.md');
 assert.ok(!manuscript.includes('她'), '旅行原稿应使用猪猪或 PP 作为称呼');
 assert.ok(!manuscript.includes('孟城驿'), '高邮景点名称应为盂城驿，不是孟城驿');
 await access(new URL('dist/fonts/memory-song-sc.woff2', root));
@@ -31,8 +32,8 @@ const checkInOrder = (source, html, label) => {
 };
 
 const sections = manuscript.replace(/\r\n/g, '\n').split(/(?=^# )/m);
-const tripSources = sections.filter((section) => /^# 第[一二三]篇/.test(section));
-const slugs = ['gaoyou-trip', 'xuzhou-trip', 'taian-trip'];
+const tripSources = [...sections.filter((section) => /^# 第[一二三]篇/.test(section)), kunmingManuscript];
+const slugs = ['gaoyou-trip', 'xuzhou-trip', 'taian-trip', 'kunming-trip'];
 const checkNoStamps = (html, label) => {
   for (const removed of ['data-stamp-button', 'data-stamp-status', 'data-keepsake', 'trip-card-kept', '盖上我们的纪念章', '留下一枚印记']) {
     assert.ok(!html.includes(removed), `${label} 仍残留纪念章功能：${removed}`);
@@ -45,7 +46,7 @@ for (const [index, slug] of slugs.entries()) {
   const article = html.match(/<article\b[^>]*class="[^"]*diary-manuscript[^\"]*"[^>]*>([\s\S]*?)<\/article>/)?.[1];
   assert.ok(article, `${slug} 缺少服务端渲染的日记`);
   assert.ok(!html.includes('journal-ending-quote'), `${slug} 页尾不应重复摘抄正文结尾`);
-  const expectedDays = index === 2 ? 4 : 3;
+  const expectedDays = index === 2 ? 4 : index === 3 ? 7 : 3;
   assert.equal((article.match(/data-diary-day/g) || []).length, expectedDays, `${slug} 日期数量`);
   const days = tripSources[index].split(/(?=^## )/m).slice(1);
   for (const [dayIndex, day] of days.entries()) paragraphCount += checkInOrder(day, article, `${slug} 第 ${dayIndex + 1} 天`);
@@ -115,6 +116,11 @@ for (const oldDetail of ['专门给猪猪准备的雨伞', '不知道把伞撑�
 const taian = await checkPlacePhotos('taian-trip', {
   2: ['taishan-hongmen-recent', 'taishan-zhongtianmen-recent', 'taishan-nantianmen-recent', 'taishan-yuhuangding-recent', 'taishan-us', 'taishan-view', 'taishan-street'],
 });
+const kunming = await checkPlacePhotos('kunming-trip', {
+  2: ['kunming-dianchi'],
+  4: ['kunming-dounan'],
+});
+assert.ok(kunming.includes('七彩云南欢乐世界') && kunming.includes('海埂大坝') && kunming.includes('斗南'), '昆明篇应保留七天旅行的核心地点');
 for (const detail of ['中途我们还吃了肯德基。', 'pp喜欢吃薯条，汉堡就啃了几口，鸡翅都被我吃了。', '吃完之后，我们又继续往上爬。']) {
   assert.ok(taian.includes(detail), `泰山途中肯德基回忆缺少细节：${detail}`);
 }
@@ -150,6 +156,7 @@ const musicPages = [
   ['高邮', gaoyou, 'rain-love'],
   ['徐州', xuzhou, 'magic-potion'],
   ['泰安', taian, 'primrose'],
+  ['昆明', kunming, 'love-message'],
   ['周年信', anniversary, 'love-message'],
 ];
 for (const [page, html, track] of musicPages) {
@@ -185,4 +192,4 @@ for (const detail of ['一颗一颗喂我的猪猪吃坚果', '两个人凑在�
 for (const slug of ['first-meeting', 'fifth', 'kunming-first-meeting', 'year-one']) {
   assert.ok((await read(`dist/games/${slug}/index.html`)).includes('<html'), `${slug} 缺少页面`);
 }
-console.log(`✓ 共 ${paragraphCount} 段原文逐段核对通过（含序言和完整后记）；三个原纪念页面仍可访问。`);
+console.log(`✓ 共 ${paragraphCount} 段原文逐段核对通过（含序言和完整后记）；四段旅行页面均可访问。`);

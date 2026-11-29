@@ -14,6 +14,8 @@
 | `yunlong-overlook.webp` | [从云龙山俯视云龙湖 — Sprt98](https://commons.wikimedia.org/wiki/File:从云龙山俯视云龙湖.jpg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | `han-culture.webp` | [徐州汉文化景区刘氏宗祠 2 — H2v5o68z](https://commons.wikimedia.org/wiki/File:徐州汉文化景区刘氏宗祠_2.jpg) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `han-warriors.webp` | [Han Terracotta Warriors, Pit 2 — Gary Todd](https://commons.wikimedia.org/wiki/File:Han_Terracotta_Warriors,_Pit_2,_Han_Tomb_of_Liu_Wu,_King_of_Chu_(10082994123).jpg) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `kunming-dianchi.webp` | [20260222 Kunming Dianchi Lake — Ngguls](https://commons.wikimedia.org/wiki/File:20260222_Kunming_Dianchi_Lake,_looking_at_the_West_Mountain_from_the_East_Bank.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `kunming-dounan.webp` | [斗南花卉电子交易中心 — 瑞丽江的河水](https://commons.wikimedia.org/wiki/File:斗南花卉电子交易中心01.jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
 以上图片的本地缩放版本继续遵循各自的原许可。
 

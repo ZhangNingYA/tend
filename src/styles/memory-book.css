@@ -85,7 +85,7 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 .book-travels { padding: 0 0 55px; }
 .book-travel-intro { max-width: 660px; margin: -5px 0 30px; color: var(--book-muted); font-size: 14px; line-height: 1.95; }
 .book-travel-intro > p + p { margin-top: 8px; }
-.book-trip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.book-trip-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .book-trip-card { position: relative; min-width: 0; }
 .trip-card-link { display: block; padding: 10px 10px 20px; border: 1px solid #ded7cc; background: #fffcf5; box-shadow: 0 5px 15px #604d3510; transition: transform .35s, box-shadow .35s; }
 .trip-card-link:hover { transform: translateY(-6px) rotate(-.5deg); box-shadow: 0 13px 26px #604d3519; }
@@ -295,7 +295,7 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 @media (max-width: 900px) {
   .journal-cover { gap: 45px; padding-inline: 8px; }
   .journal-cover h1 { font-size: 48px; }
-  .book-trip-grid { gap: 15px; }
+  .book-trip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
   .trip-card-copy h3 { font-size: 19px; }
   .trip-card-date { flex-wrap: wrap; }
   .book-invitation { padding-inline: 30px; }

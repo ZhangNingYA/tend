@@ -12,6 +12,7 @@
     "comments:hash-password": "node server/hash-password.mjs",
     "comments:backup": "node server/backup-comments.mjs",
     "check:memories": "node scripts/check-memories.mjs",
+    "travel-editor": "node scripts/travel-editor.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

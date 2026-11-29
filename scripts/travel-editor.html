@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>昆明旅行记录 · 编辑稿</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #f5f2ea;
+      --paper: #fffdf8;
+      --ink: #2d352e;
+      --muted: #6f756d;
+      --quiet: #9a9b91;
+      --line: #dcd8cb;
+      --accent: #476b53;
+      --accent-deep: #31533c;
+      --accent-pale: #e9efe8;
+      --removed: #fff0ed;
+      --added: #edf6ec;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    * { box-sizing: border-box; }
+    body { min-width: 320px; margin: 0; background: var(--canvas); }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .shell { width: min(1500px, calc(100% - 48px)); margin: 0 auto; padding: 28px 0 48px; }
+    .topbar { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+    .eyebrow { margin: 0 0 7px; color: var(--accent); font-size: 11px; font-weight: 700; }
+    h1 { margin: 0; font-family: Georgia, "Songti SC", serif; font-size: 30px; font-weight: 500; line-height: 1.25; }
+    .intro { max-width: 580px; margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+    .actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .button { min-height: 40px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--paper); }
+    .button:hover { border-color: var(--accent); background: var(--accent-pale); }
+    .button-primary { border-color: var(--accent); color: #fff; background: var(--accent); }
+    .button-primary:hover { border-color: var(--accent-deep); color: #fff; background: var(--accent-deep); }
+    .status { min-height: 20px; margin: 11px 0 0; color: var(--muted); font-size: 12px; text-align: right; }
+    .meta { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1.5fr; gap: 12px; margin: 24px 0 18px; }
+    .field { display: grid; gap: 6px; min-width: 0; }
+    .field span { color: var(--muted); font-size: 11px; }
+    .field input { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--paper); outline: 0; }
+    .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #476b5320; }
+    .workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(360px, .9fr); gap: 14px; align-items: start; }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--paper); }
+    .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 13px 15px; border-bottom: 1px solid var(--line); background: #fbfaf5; }
+    .panel-head h2 { margin: 0; font-size: 14px; font-weight: 650; }
+    .panel-head span { color: var(--quiet); font-size: 11px; }
+    textarea { display: block; width: 100%; min-height: 640px; padding: 18px; border: 0; resize: vertical; color: #3f443e; background: transparent; font: 15px/2 "Source Serif 4", Georgia, "Songti SC", serif; outline: 0; }
+    #source { color: #78766e; background: #f7f5ee; }
+    #draft:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+    .diff { max-height: 700px; overflow: auto; padding: 14px; }
+    .diff-empty { padding: 40px 18px; color: var(--muted); font-size: 13px; line-height: 1.8; text-align: center; }
+    .diff-row { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; padding: 11px 10px; border-bottom: 1px solid #e9e5dc; }
+    .diff-row:last-child { border-bottom: 0; }
+    .diff-row.is-removed { background: var(--removed); }
+    .diff-row.is-added { background: var(--added); }
+    .diff-row.is-same { background: transparent; }
+    .diff-index { color: var(--quiet); font: 11px/1.7 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .diff-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 10px; }
+    .diff-row p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.8 "Source Serif 4", Georgia, "Songti SC", serif; }
+    .diff-row.is-removed p { color: #8d4e45; }
+    .diff-row.is-added p { color: #356246; }
+    .notes { margin-top: 18px; padding: 15px 18px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
+    .notes h2 { margin: 0 0 8px; font-size: 14px; }
+    .notes ul { display: grid; gap: 6px; margin: 0; padding-left: 19px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    @media (max-width: 1100px) {
+      .workbench { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .panel-diff { grid-column: 1 / -1; }
+      .diff { max-height: 440px; }
+    }
+    @media (max-width: 700px) {
+      .shell { width: min(100% - 28px, 620px); padding-top: 18px; }
+      .topbar { display: block; }
+      .actions { margin-top: 16px; }
+      .status { text-align: left; }
+      .meta { grid-template-columns: 1fr 1fr; }
+      .workbench { grid-template-columns: 1fr; }
+      .panel-diff { grid-column: auto; }
+      textarea { min-height: 420px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">TEND / GAMES / EDITOR</p>
+        <h1>昆明旅行记录 · 编辑稿</h1>
+        <p class="intro">先保留原来的语气和记忆，再把七天的行程拆成更容易阅读的章节。修改稿会保存到项目里的独立文件，确认前不会覆盖原有旅行记录。</p>
+      </div>
+      <div>
+        <div class="actions"><button class="button" id="reload" type="button">重新载入</button><button class="button button-primary" id="save" type="button">保存修改稿</button></div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </div>
+    </header>
+
+    <section class="meta" aria-label="旅行记录信息">
+      <label class="field"><span>页面标题</span><input id="title" type="text" /></label>
+      <label class="field"><span>日期范围</span><input id="date" type="text" /></label>
+      <label class="field"><span>地点</span><input id="place" type="text" /></label>
+      <label class="field"><span>一句话简介</span><input id="description" type="text" /></label>
+    </section>
+
+    <section class="workbench" aria-label="原稿和修改稿对比">
+      <section class="panel"><header class="panel-head"><h2>原始 TXT</h2><span>只读保留</span></header><textarea id="source" readonly spellcheck="false"></textarea></section>
+      <section class="panel"><header class="panel-head"><h2>修改稿</h2><span>可以直接编辑</span></header><textarea id="draft" spellcheck="true" placeholder="在这里整理旅行记录"></textarea></section>
+      <section class="panel panel-diff"><header class="panel-head"><h2>段落对比</h2><span id="diff-count">等待修改</span></header><div class="diff" id="diff"><p class="diff-empty">修改右侧文字后，这里会显示新增、删除和保留的段落。</p></div></section>
+    </section>
+
+    <aside class="notes">
+      <h2>这篇记录最适合先改的地方</h2>
+      <ul>
+        <li>按七天拆成七个章节，每天再分成到达、吃饭、游玩、回到住处和当天心情。</li>
+        <li>保留“海鸥、斗南、一起做饭、七彩云南乐园”这些独特记忆，减少连续重复的“折腾”和“然后”。</li>
+        <li>公开页面可以把过于私密的段落改成含蓄的亲密描写，让整篇更像写给女友的纪念册。</li>
+        <li>照片确认后再补进海埂大坝、斗南和游乐园三个节点，避免先用外部景点图代替你们自己的记忆。</li>
+      </ul>
+    </aside>
+  </main>
+  <script>
+    const source = document.querySelector('#source');
+    const draft = document.querySelector('#draft');
+    const diff = document.querySelector('#diff');
+    const diffCount = document.querySelector('#diff-count');
+    const status = document.querySelector('#status');
+    const fields = Object.fromEntries(['title', 'date', 'place', 'description'].map((id) => [id, document.querySelector(`#${id}`)]));
+
+    const escapeHtml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const blocks = (value) => value.split(/\n\s*\n/).map((item) => item.trim()).filter(Boolean);
+
+    function renderDiff() {
+      const original = blocks(source.value);
+      const edited = blocks(draft.value);
+      const rows = [];
+      const total = Math.max(original.length, edited.length);
+      let changed = 0;
+      for (let index = 0; index < total; index += 1) {
+        const before = original[index] || '';
+        const after = edited[index] || '';
+        const kind = before === after ? 'is-same' : before && after ? 'is-added' : before ? 'is-removed' : 'is-added';
+        if (kind !== 'is-same') changed += 1;
+        const label = kind === 'is-same' ? '保留' : before && after ? '修改后' : before ? '原稿段落' : '新增段落';
+        const text = kind === 'is-removed' ? before : after;
+        rows.push(`<article class="diff-row ${kind}"><span class="diff-index">${String(index + 1).padStart(2, '0')}</span><div><span class="diff-label">${label}</span><p>${escapeHtml(text)}</p></div></article>`);
+      }
+      diff.innerHTML = rows.length ? rows.join('') : '<p class="diff-empty">还没有可对比的内容。</p>';
+      diffCount.textContent = changed ? `${changed} 段有变化` : '暂无变化';
+    }
+
+    function setStatus(message, tone = '') {
+      status.textContent = message;
+      status.style.color = tone === 'error' ? '#9b5548' : '';
+    }
+
+    async function load() {
+      setStatus('正在载入…');
+      const response = await fetch('/api/travel-editor', { cache: 'no-store' });
+      if (!response.ok) throw new Error('原稿载入失败');
+      const data = await response.json();
+      source.value = data.source;
+      draft.value = data.draft;
+      for (const [key, field] of Object.entries(fields)) field.value = data.meta[key] || '';
+      renderDiff();
+      setStatus('已载入原稿');
+    }
+
+    async function save() {
+      setStatus('正在保存…');
+      const response = await fetch('/api/travel-editor/save', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ draft: draft.value, meta: Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value])) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '保存失败');
+      setStatus(`已保存到 ${data.path}`);
+      renderDiff();
+    }
+
+    draft.addEventListener('input', renderDiff);
+    document.querySelector('#reload').addEventListener('click', () => load().catch((error) => setStatus(error.message, 'error')));
+    document.querySelector('#save').addEventListener('click', () => save().catch((error) => setStatus(error.message, 'error')));
+    load().catch((error) => setStatus(error.message, 'error'));
+  </script>
+</body>
+</html>

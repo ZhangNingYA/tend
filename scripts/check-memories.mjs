@@ -8,6 +8,7 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 const manuscript = await read('src/我和猪猪的旅行日记_2026年7月至10月.md');
 const kunmingManuscript = await read('src/我和猪猪的旅行日记_2026年11月.md');
+const travelData = await read('src/data/travelDiary.ts');
 assert.ok(!manuscript.includes('她'), '旅行原稿应使用猪猪或 PP 作为称呼');
 assert.ok(!manuscript.includes('孟城驿'), '高邮景点名称应为盂城驿，不是孟城驿');
 await access(new URL('dist/fonts/memory-song-sc.woff2', root));
@@ -117,8 +118,13 @@ const taian = await checkPlacePhotos('taian-trip', {
   2: ['taishan-hongmen-recent', 'taishan-zhongtianmen-recent', 'taishan-nantianmen-recent', 'taishan-yuhuangding-recent', 'taishan-us', 'taishan-view', 'taishan-street'],
 });
 const kunming = await checkPlacePhotos('kunming-trip', {
-  2: ['kunming-dianchi'],
-  4: ['kunming-dounan'],
+  1: ['kunming-user-24', 'kunming-user-23', 'kunming-user-51'],
+  2: ['kunming-user-02', 'kunming-user-03', 'kunming-user-27', 'kunming-user-25', 'kunming-user-26', 'kunming-user-04'],
+  3: ['kunming-user-31', 'kunming-user-40', 'kunming-user-07'],
+  4: ['kunming-user-13'],
+  5: ['kunming-user-21'],
+  6: ['kunming-user-46'],
+  7: ['kunming-user-43'],
 });
 assert.ok(kunming.includes('七彩云南欢乐世界') && kunming.includes('海埂大坝') && kunming.includes('斗南'), '昆明篇应保留七天旅行的核心地点');
 for (const detail of ['中途我们还吃了肯德基。', 'pp喜欢吃薯条，汉堡就啃了几口，鸡翅都被我吃了。', '吃完之后，我们又继续往上爬。']) {
@@ -127,7 +133,7 @@ for (const detail of ['中途我们还吃了肯德基。', 'pp喜欢吃薯条，
 for (const oldPhoto of ['taishan-hongmen', 'taishan-zhongtianmen', 'taishan-nantianmen', 'taishan-yuhuangding']) {
   assert.ok(!taian.includes(`/images/memories/${oldPhoto}.webp`), `泰山仍在引用旧照片：${oldPhoto}`);
 }
-assert.ok(taian.includes('2025年4月登山游记配图') && taian.includes('发布于2026.09.11') && taian.includes('许若晨 / 大众新闻'), '泰山更新照片应保留可核查的来源，区分游记日期与发布日期');
+assert.ok(travelData.includes('2025年4月登山游记配图') && travelData.includes('发布于2026.09.11') && travelData.includes('许若晨 / 大众新闻'), '泰山更新照片应保留可核查的来源，区分游记日期与发布日期');
 assert.ok(taian.includes('上车后，猪猪在卧铺上躺着休息了一会儿。'), '卧铺上躺着休息的是猪猪');
 for (const detail of ['中午没吃饭，我们一起看电影，还买了两杯奶茶。', '伺候着我的猪猪', 'pp想喝了，我就把奶茶端过去。']) {
   assert.ok(taian.includes(detail), `泰安休息日应写清看电影、没吃饭和端奶茶的细节：${detail}`);
@@ -171,15 +177,13 @@ for (const [page, html, track] of musicPages) {
   assert.ok(file.length > 100_000 && file.length < 8_000_000, `${track} 音乐文件大小不适合手机浏览`);
 }
 console.log('✓ 四首新音乐按页面搭配；单个悬浮按钮、按需加载、英文 MP3 文件通过检查。');
-assert.ok(home.includes('还是想再抱你一会儿。') && home.includes('invitation-photo'), '首页应展示合照与新的周年邀请');
+assert.ok(home.includes('还是想再抱你一会儿。') && home.includes('chronology-letter-card'), '首页应展示合照与周年信时间轴卡片');
 assert.ok(!home.includes('明明你自己也很生气'), '首页不再使用生气后主动哄我的文案');
 assert.ok(home.includes('href="/games/year-one/#letter"'), '周年邀请应直达写给猪猪的信');
 const afterword = sections.find((section) => section.startsWith('# 写在三次旅行之后'));
 assert.ok(afterword, '原稿缺少旅行后记');
 paragraphCount += checkInOrder(afterword, anniversary, '旅行后记');
-const introduction = sections.find((section) => section.startsWith('# 我和猪猪的旅行日记'));
-const introBody = introduction.replace(/^\*\*2026.+\*\*$/m, '');
-paragraphCount += checkInOrder(introBody, home, '原稿序言');
+assert.ok(home.includes('TRAVEL NOTES / 2026') && home.includes('chronology-trip-card'), '首页应保留旅行时间轴目录');
 assert.ok(anniversary.includes('<details') && anniversary.includes('给我的猪猪'), '周年信无法打开');
 assert.ok(anniversary.includes('这一年，让我记得最深的一件事，是那次') && !anniversary.includes('我一直记得，明明你自己也很生气'), '周年信应使用更自然的难忘往事引入');
 for (const detail of ['猪猪，其实你也把我照顾得特别好。', '你主动给我涂药的时候', '被你这样惦记着、心疼着，我也觉得很安心。']) {
@@ -192,4 +196,4 @@ for (const detail of ['一颗一颗喂我的猪猪吃坚果', '两个人凑在�
 for (const slug of ['first-meeting', 'fifth', 'kunming-first-meeting', 'year-one']) {
   assert.ok((await read(`dist/games/${slug}/index.html`)).includes('<html'), `${slug} 缺少页面`);
 }
-console.log(`✓ 共 ${paragraphCount} 段原文逐段核对通过（含序言和完整后记）；四段旅行页面均可访问。`);
+console.log(`✓ 共 ${paragraphCount} 段原文逐段核对通过（含完整后记）；四段旅行页面均可访问。`);

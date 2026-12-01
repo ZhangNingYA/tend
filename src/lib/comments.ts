@@ -3,7 +3,7 @@ export interface CommentSentence {
   index: number;
 }
 
-const sentencePattern = /[^。！？!?；;\n]+[。！？!?；;]?/g;
+const sentencePattern = /[^。！？!?；;\n]+[。！？!?；;]*/g;
 
 export function splitCommentSentences(value: string): CommentSentence[] {
   const normalized = value.replace(/\r\n/g, '\n').trim();

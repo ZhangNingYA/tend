@@ -33,6 +33,7 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 .theme-gaoyou { --book-accent: #a45f48; --book-tint: #eddfd1; }
 .theme-xuzhou { --book-accent: #4c7277; --book-tint: #dde7e5; }
 .theme-taian { --book-accent: #65704e; --book-tint: #e4e5d7; }
+.theme-kunming { --book-paper: #f5faf8; --book-ink: #334743; --book-muted: #687a74; --book-accent: #3e7b77; --book-tint: #e0efeb; --book-rule: #d2e2de; }
 .book-eyebrow { color: var(--book-accent); font: 500 10px/1.6 'Inter Variable', sans-serif; letter-spacing: .14em; }
 .book-handwritten { color: var(--book-accent); font: italic 17px/1.8 'Kaiti SC', STKaiti, KaiTi, 'Memory Song', 'Songti SC', serif; }
 .book-text-link { display: inline-flex; min-height: 44px; align-items: center; gap: 30px; padding: 9px 0; border-bottom: 1px solid var(--book-accent); font-size: 14px; }
@@ -53,6 +54,53 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 .book-tabs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--book-muted); font-size: 13px; }
 .book-tabs a:hover { color: var(--book-accent); }
 .book-tabs > span { color: #bca38c; font-size: 12px; }
+.book-chronology { width: min(920px, 100%); margin: 0 auto; }
+.book-chronology-head { padding: 48px 0 28px; border-bottom: 1px solid var(--book-rule); }
+.chronology-headline { display: flex; align-items: center; gap: 14px; color: var(--book-muted); }
+.chronology-headline i { flex: 1; height: 1px; background: var(--book-rule); }
+.chronology-headline time { font: 10px 'Inter Variable', sans-serif; letter-spacing: .08em; white-space: nowrap; }
+.book-chronology-head > p { margin-top: 16px; color: var(--book-ink); font: 400 21px/1.6 'Memory Song', 'Songti SC', STSong, serif; letter-spacing: .02em; }
+.book-chronology-list { position: relative; padding: 12px 0 28px; }
+.book-chronology-list::before { position: absolute; top: 0; bottom: 0; left: 132px; width: 1px; background: linear-gradient(var(--book-accent), var(--book-rule) 86%, transparent); content: ''; opacity: .48; }
+.chronology-entry, .chronology-trip, .chronology-letter { position: relative; display: grid; grid-template-columns: 103px 29px minmax(0, 1fr); gap: 18px; align-items: start; padding: 21px 0; }
+.chronology-entry:hover .chronology-copy, .chronology-trip:hover .chronology-trip-card, .chronology-letter:hover .chronology-letter-card { transform: translateX(5px); }
+.chronology-date { padding-top: 4px; color: var(--book-muted); text-align: right; font: 10px/1.5 'Inter Variable', sans-serif; letter-spacing: .08em; }
+.chronology-date span, .chronology-date strong, .chronology-date small { display: block; }
+.chronology-date strong { margin-top: 4px; color: var(--book-accent); font: 500 17px/1.1 Georgia, serif; letter-spacing: 0; }
+.chronology-date small { margin-top: 3px; color: var(--book-muted); font: 10px sans-serif; letter-spacing: .08em; }
+.chronology-letter .chronology-date strong { margin-top: 0; }
+.chronology-spine { position: relative; z-index: 1; display: grid; place-items: start center; height: 100%; min-height: 78px; }
+.chronology-spine i { display: block; width: 9px; height: 9px; margin-top: 9px; border: 2px solid var(--book-paper); border-radius: 50%; background: var(--book-accent); box-shadow: 0 0 0 1px var(--book-accent); }
+.chronology-copy { position: relative; min-height: 78px; padding: 2px 38px 5px 0; transition: transform .25s; }
+.chronology-copy h3 { font: 500 23px/1.45 'Memory Song', 'Songti SC', STSong, serif; }
+.chronology-copy p { margin-top: 4px; color: var(--book-muted); font-size: 12px; }
+.chronology-copy > b { position: absolute; top: 22px; right: 4px; color: var(--book-accent); font: 22px Georgia, serif; font-weight: 400; }
+.chronology-section-marker { margin: 35px 0 13px; padding: 25px 0 20px 150px; border-top: 1px solid var(--book-rule); border-bottom: 1px solid var(--book-rule); }
+.chronology-route { display: flex; align-items: center; gap: 9px; margin-top: 14px; color: var(--book-accent); font: 10px 'Inter Variable', sans-serif; letter-spacing: .12em; }
+.chronology-route i { flex: 1; height: 1px; background: var(--book-rule); }
+.chronology-trip-card { display: grid; grid-template-columns: minmax(160px, .82fr) 1fr; height: 230px; overflow: hidden; border: 1px solid var(--book-rule); background: #fffcf7; box-shadow: 0 8px 20px #604d350c; transition: transform .25s, box-shadow .25s; }
+.chronology-trip.is-reverse .chronology-trip-card { grid-template-columns: 1fr minmax(160px, .82fr); }
+.chronology-trip.is-reverse .chronology-trip-image { order: 2; }
+.chronology-trip.is-reverse .chronology-trip-copy { order: 1; }
+.chronology-trip-image { position: relative; min-height: 0; height: 100%; overflow: hidden; background: var(--book-tint); }
+.chronology-trip-image::after { position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, #1e302d88); content: ''; }
+.chronology-trip-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .7s; }
+.chronology-trip:hover .chronology-trip-image img { transform: scale(1.04); }
+.chronology-trip-image > span { position: absolute; z-index: 1; right: 16px; bottom: 13px; color: #fffdf3; font: 500 29px 'Memory Song', 'Songti SC', serif; }
+.chronology-trip-image > span small { display: block; margin-top: 2px; font: 8px 'Inter Variable', sans-serif; letter-spacing: .22em; text-align: right; }
+.chronology-trip-copy { display: flex; min-height: 0; flex-direction: column; align-items: start; padding: 22px 20px 18px; }
+.chronology-trip-copy > p { display: flex; flex-wrap: wrap; gap: 8px; color: var(--book-muted); font: 10px 'Inter Variable', sans-serif; }
+.chronology-trip-copy em { padding-left: 8px; border-left: 1px solid var(--book-rule); font: normal 10px sans-serif; }
+.chronology-trip-copy h3 { margin-top: 15px; font: 500 23px/1.45 'Memory Song', 'Songti SC', STSong, serif; }
+.chronology-trip-copy > span { margin-top: 6px; color: var(--book-muted); font-size: 12px; line-height: 1.7; }
+.chronology-trip-copy > b { margin-top: auto; padding-top: 16px; color: var(--book-accent); font-size: 11px; font-weight: 400; }
+.chronology-letter-card { display: grid; grid-template-columns: 1fr 175px; min-height: 175px; overflow: hidden; border: 1px solid #d8c0ab; background: #f5e8db; box-shadow: 0 8px 20px #604d350c; transition: transform .25s, box-shadow .25s; }
+.chronology-letter-card > div { padding: 25px 22px; }
+.chronology-letter-card h3 { margin-top: 8px; font: 500 23px/1.45 'Memory Song', 'Songti SC', STSong, serif; }
+.chronology-letter-card p:not(.book-eyebrow) { margin-top: 8px; color: #806e61; font-size: 12px; line-height: 1.8; }
+.chronology-letter-card span { display: inline-flex; gap: 15px; margin-top: 21px; padding-bottom: 5px; border-bottom: 1px solid var(--book-accent); color: var(--book-accent); font-size: 12px; }
+.chronology-letter-card span b { font-size: 17px; font-weight: 400; }
+.chronology-letter-card img { width: 100%; height: 100%; object-fit: cover; }
 .book-invitation { position: relative; display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 30px; padding: 52px 48px; overflow: hidden; border: 1px solid #ded0bd; background: #f8f1e6; box-shadow: 0 4px 0 #e5d9c82b; }
 .book-invitation::after { content: ''; position: absolute; inset: 9px; border: 1px solid #ded0bd70; pointer-events: none; }
 .invitation-copy { position: relative; z-index: 2; }
@@ -74,6 +122,9 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 .envelope-heart { position: absolute; right: 25px; bottom: 26px; color: #9a6959; font: 34px Georgia, serif; transform: rotate(-10deg); }
 .invitation-note { position: absolute; right: -5px; bottom: -1px; color: #796b59; font: italic 12px/1.8 'Kaiti SC', KaiTi, 'Memory Song', serif; }
 .book-origin { padding: 76px 0 72px; }
+.book-origin-layout { display: grid; grid-template-columns: minmax(220px, .72fr) minmax(0, 1.28fr); gap: 70px; align-items: start; }
+.book-origin-layout .book-section-head { position: sticky; top: 28px; display: block; margin: 0; }
+.book-origin-layout .book-section-head > span { display: block; margin-top: 20px; }
 .origin-entries { border-top: 1px solid var(--book-rule); }
 .origin-entry { display: grid; grid-template-columns: 60px 1fr 30px; align-items: center; gap: 18px; padding: 25px 8px; border-bottom: 1px solid var(--book-rule); transition: padding .25s, background .25s; }
 .origin-entry:hover { padding-inline: 17px; background: #f9f4eb99; }
@@ -83,10 +134,17 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 .origin-entry p { margin-top: 4px; color: var(--book-muted); font-size: 12px; }
 .origin-arrow { color: var(--book-accent); font-size: 24px; }
 .book-travels { padding: 0 0 55px; }
-.book-travel-intro { max-width: 660px; margin: -5px 0 30px; color: var(--book-muted); font-size: 14px; line-height: 1.95; }
+.book-travel-intro { max-width: 660px; margin: -5px 0 27px; color: var(--book-muted); font-size: 14px; line-height: 1.95; }
 .book-travel-intro > p + p { margin-top: 8px; }
-.book-trip-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.book-travel-route { display: flex; align-items: center; gap: 11px; margin: 0 0 17px; color: var(--book-accent); font: 10px 'Inter Variable', sans-serif; letter-spacing: .12em; }
+.book-travel-route i { flex: 1; height: 1px; background: linear-gradient(90deg, var(--book-rule), transparent); }
+.book-trip-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .book-trip-card { position: relative; min-width: 0; }
+.book-trip-card { grid-column: span 3; }
+.book-trip-card.is-featured { grid-column: span 6; grid-row: span 2; }
+.book-trip-card.is-featured .trip-card-image { aspect-ratio: 1.12; }
+.book-trip-card.is-featured .trip-card-location { font-size: 49px; }
+.book-trip-card.is-featured .trip-card-copy h3 { font-size: 25px; }
 .trip-card-link { display: block; padding: 10px 10px 20px; border: 1px solid #ded7cc; background: #fffcf5; box-shadow: 0 5px 15px #604d3510; transition: transform .35s, box-shadow .35s; }
 .trip-card-link:hover { transform: translateY(-6px) rotate(-.5deg); box-shadow: 0 13px 26px #604d3519; }
 .trip-card-image { position: relative; overflow: hidden; background: var(--book-tint); aspect-ratio: .84; }
@@ -105,7 +163,7 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 .trip-card-open b { font-size: 20px; font-weight: 400; }
 .trip-card-credit { margin: 10px 3px 0 !important; color: #74695e; font-size: 9px; line-height: 1.7; }
 .trip-card-credit a { text-decoration: underline; text-underline-offset: 2px; }
-.book-year-two { padding: 50px 0 0; text-align: center; }
+.book-year-two { margin-top: 30px; padding: 76px 30px 0; border-top: 1px solid var(--book-rule); text-align: center; }
 .book-flower { display: block; margin-bottom: 20px; color: #ad8069; font-size: 40px; }
 .book-year-two h2 { margin: 19px 0 20px; font: 500 clamp(32px, 4vw, 45px)/1.6 'Memory Song', 'Songti SC', STSong, SimSun, serif; }
 .book-year-two > p:not(.book-eyebrow) { color: var(--book-muted); font-size: 14px; line-height: 2; }
@@ -115,6 +173,15 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 
 /* The three journeys: a photographic cover and an unabridged manuscript. */
 .journal-book, .anniversary-book { min-height: 100vh; padding: 0 28px 70px; background-color: var(--book-paper); background-image: radial-gradient(#b19b740d .65px, transparent .65px); background-size: 6px 6px; }
+.kunming-journal { background-image: linear-gradient(135deg, #e8f3ef 0, transparent 38%), radial-gradient(#4f8a7d12 .65px, transparent .65px); }
+.kunming-journal .journal-cover { grid-template-columns: .92fr 1.08fr; }
+.kunming-journal .journal-cover-copy { order: 2; }
+.kunming-journal .journal-cover-picture { order: 1; transform: rotate(-2deg); }
+.kunming-journal .journal-cover-picture .cover-date-stamp { border-color: var(--book-accent); }
+.kunming-journal .diary-day:nth-child(even) .diary-day-heading { padding-left: 18px; border-left: 2px solid var(--book-accent); }
+.kunming-journal .diary-day:nth-child(even) .diary-margin-note { color: #5d8b82; }
+.kunming-journal .diary-daynav > div:not(.reading-progress) { justify-content: flex-start; overflow-x: auto; scrollbar-width: thin; }
+.kunming-journal .diary-daynav a { min-width: 78px; }
 .journal-shell { width: min(1080px, 100%); margin: 0 auto; }
 .journal-topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 80px; border-bottom: 1px solid var(--book-rule); }
 .journal-topbar > a { display: inline-flex; min-height: 44px; align-items: center; color: #686357; font-size: 12px; }
@@ -135,6 +202,7 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 .journal-location > span { color: var(--book-accent); font-size: 24px; }
 .journal-cover-picture { position: relative; min-width: 0; padding: 13px 13px 15px; background: #fffdf8; border: 1px solid #ddd5c5; box-shadow: 5px 7px 0 #d9ccae29, 0 12px 30px #59452d12; transform: rotate(2deg); }
 .journal-cover-picture > .memory-photo .memory-photo-open { aspect-ratio: .85; }
+.kunming-journal .journal-cover-picture > .memory-photo .memory-photo-open { aspect-ratio: 1.33; }
 .journal-cover-picture .memory-photo figcaption { padding: 14px 5px 0; }
 .memory-tape { position: absolute; z-index: 2; left: calc(50% - 56px); top: -15px; width: 112px; height: 31px; background: #b6b18a4a; border-left: 1px dashed #b9b193; border-right: 1px dashed #b9b193; transform: rotate(-7deg); }
 .cover-date-stamp { position: absolute; right: -26px; bottom: 65px; display: flex; flex-direction: column; align-items: center; width: 108px; padding: 12px 8px 14px; border: 1px solid var(--book-accent); background: #faf7eff2; color: var(--book-accent); transform: rotate(-9deg); }
@@ -191,6 +259,93 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 /* Keep landmark signs and stairways intact, including in narrow phone layouts. */
 .diary-photo-interlude.place-photos .memory-photo-open { aspect-ratio: auto; }
 .place-photos .memory-photo-open img { display: block; height: auto; }
+.place-photos-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.place-photos-gallery .memory-photo:first-child { grid-column: 1 / -1; }
+.place-photos-gallery .memory-photo-open { aspect-ratio: auto; }
+.place-photos-gallery .memory-photo:first-child .memory-photo-open { aspect-ratio: auto; }
+.place-photos-gallery .memory-photo-open img { width: 100%; height: auto; object-fit: initial; }
+.kunming-journal .place-photos {
+  display: grid;
+  grid-template-columns: minmax(132px, .32fr) minmax(0, 1fr);
+  gap: 26px;
+  margin-inline: -42px;
+  padding: 27px 42px;
+  border: 0;
+  border-block: 1px solid var(--book-rule);
+  background: linear-gradient(90deg, #ffffff40, #e7f3ef66 70%, transparent);
+}
+.kunming-journal .place-photos-heading {
+  display: block;
+  align-self: start;
+  margin: 0;
+  padding: 7px 22px 0 0;
+  border-right: 1px solid var(--book-rule);
+}
+.kunming-journal .place-photos-heading > span {
+  display: block;
+  margin-bottom: 25px;
+  color: var(--book-accent);
+  font-size: 29px;
+}
+.kunming-journal .place-photos-heading > p { gap: 8px; }
+.kunming-journal .place-photos-heading small {
+  color: var(--book-muted);
+  font-size: 9px;
+  letter-spacing: .12em;
+}
+.kunming-journal .place-photos-heading strong {
+  font-size: 21px;
+  line-height: 1.45;
+}
+.kunming-journal .place-photos-heading > i {
+  display: block;
+  margin: 19px 0 0;
+  color: var(--book-accent);
+  font: 9px 'Inter Variable', sans-serif;
+  letter-spacing: .14em;
+}
+.kunming-journal .place-photos-heading small,
+.kunming-journal .place-photos-heading > i { display: none; }
+.kunming-journal .place-photos + .place-photos { margin-top: -1px; }
+.kunming-journal .place-photos-grid {
+  min-width: 0;
+  gap: 15px;
+}
+.kunming-journal .place-photos-grid .memory-photo {
+  padding: 8px 8px 9px;
+  border: 1px solid #d8e6e2;
+  background: #fffefa;
+  box-shadow: 0 8px 18px #3e655d12;
+}
+.kunming-journal .place-photos-grid .memory-photo:nth-child(2n) { transform: rotate(.6deg); }
+.kunming-journal .place-photos-grid .memory-photo:nth-child(3n) { transform: rotate(-.5deg); }
+.kunming-journal .place-photos-grid .memory-photo-open { background: #e9f1ef; }
+.kunming-journal .place-photos-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kunming-journal .place-photos-gallery .memory-photo:first-child { grid-column: 1 / -1; }
+.kunming-journal .place-photos[data-place-photos="昆明的第一眼"] .place-photos-grid {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr);
+  align-items: center;
+}
+.kunming-journal .place-photos[data-place-photos="昆明的第一眼"] .memory-photo:first-child {
+  transform: rotate(-.6deg);
+  box-shadow: 0 12px 24px #3e655d22;
+}
+.kunming-journal .diary-day:nth-child(even) .place-photos {
+  grid-template-columns: minmax(0, 1fr) minmax(132px, .32fr);
+  background: linear-gradient(270deg, #ffffff40, #e7f3ef66 70%, transparent);
+}
+.kunming-journal .diary-day:nth-child(even) .place-photos-heading {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 7px 0 0 22px;
+  border-right: 0;
+  border-left: 1px solid var(--book-rule);
+}
+.kunming-journal .diary-day:nth-child(even) .place-photos-grid { grid-column: 1; grid-row: 1; }
+.kunming-journal .place-photos[data-place-photos="七彩云南欢乐世界"] .memory-photo:first-child {
+  grid-column: auto;
+  max-width: 190px;
+}
 .diary-day-end { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 50px 0 5px; }
 .diary-day-end > span { height: 1px; width: 45px; background: var(--book-rule); }
 .diary-day-end i { color: #b59a83; font: normal 17px Georgia, serif; }
@@ -295,12 +450,23 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 @media (max-width: 900px) {
   .journal-cover { gap: 45px; padding-inline: 8px; }
   .journal-cover h1 { font-size: 48px; }
+  .book-origin-layout { grid-template-columns: minmax(180px, .7fr) minmax(0, 1.3fr); gap: 34px; }
   .book-trip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+  .book-trip-card, .book-trip-card.is-featured { grid-column: span 1; grid-row: auto; }
+  .book-trip-card.is-featured .trip-card-image { aspect-ratio: .84; }
+  .book-trip-card.is-featured .trip-card-location { font-size: 39px; }
+  .book-trip-card.is-featured .trip-card-copy h3 { font-size: 21px; }
   .trip-card-copy h3 { font-size: 19px; }
   .trip-card-date { flex-wrap: wrap; }
   .book-invitation { padding-inline: 30px; }
   .diary-photo-interlude { margin-inline: -30px; }
   .polaroid-interlude { margin-inline: auto; }
+  .book-chronology-head { padding-top: 36px; }
+  .book-chronology-list::before { left: 98px; }
+  .chronology-entry, .chronology-trip, .chronology-letter { grid-template-columns: 75px 29px minmax(0, 1fr); gap: 12px; }
+  .chronology-section-marker { padding-left: 116px; }
+  .chronology-trip-card { grid-template-columns: minmax(125px, .78fr) 1fr; }
+  .chronology-trip.is-reverse .chronology-trip-card { grid-template-columns: 1fr minmax(125px, .78fr); }
 }
 @media (max-width: 700px) {
   .memory-home { padding-top: 15px; }
@@ -315,29 +481,65 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
   .invitation-photo { top: -26px; left: 12px; width: 190px; padding: 7px 7px 10px; }.invitation-photo > img { height: 110px; }.invitation-photo > span { margin-top: 7px; font-size: 10px; }
   .envelope-pocket { bottom: 32px; }.envelope-address { left: 22px; bottom: 22px; gap: 9px; }.envelope-address > strong { font-size: 21px; }.envelope-address > i { font-size: 12px; }.envelope-heart { right: 20px; bottom: 24px; font-size: 29px; }.invitation-note { font-size: 11px; right: 0; }
   .book-origin { padding: 54px 0; }
+  .book-origin-layout { display: block; }
+  .book-origin-layout .book-section-head { position: static; }
+  .book-chronology-head { padding: 29px 0 22px; }
+  .chronology-headline { gap: 9px; }
+  .chronology-headline time { font-size: 8px; }
+  .book-chronology-head > p { margin-top: 12px; font-size: 18px; }
+  .book-chronology-list::before { left: 60px; }
+  .chronology-entry, .chronology-trip, .chronology-letter { grid-template-columns: 43px 17px minmax(0, 1fr); gap: 8px; padding: 16px 0; }
+  .chronology-date { padding-top: 3px; font-size: 8px; letter-spacing: .04em; }
+  .chronology-date strong { font-size: 14px; }
+  .chronology-date small { font-size: 8px; }
+  .chronology-spine { min-height: 64px; }
+  .chronology-spine i { width: 8px; height: 8px; margin-top: 7px; }
+  .chronology-copy { min-height: 64px; padding-right: 28px; }
+  .chronology-copy h3 { margin-top: 6px; font-size: 19px; }
+  .chronology-copy p { font-size: 11px; }
+  .chronology-copy > b { top: 18px; font-size: 18px; }
+  .chronology-section-marker { margin: 24px 0 8px; padding: 22px 0 18px 68px; }
+  .chronology-route { gap: 6px; margin-top: 13px; font-size: 9px; }
+  .chronology-trip-card, .chronology-trip.is-reverse .chronology-trip-card { grid-template-columns: 1fr; }
+  .chronology-trip.is-reverse .chronology-trip-image, .chronology-trip.is-reverse .chronology-trip-copy { order: initial; }
+  .chronology-trip-card, .chronology-trip.is-reverse .chronology-trip-card { grid-template-rows: 190px 200px; height: 390px; }
+  .chronology-trip-image { min-height: 0; }
+  .chronology-trip-image > span { font-size: 34px; }
+  .chronology-trip-copy { min-height: 0; padding: 18px 16px 16px; }
+  .chronology-trip-copy h3 { margin-top: 11px; font-size: 22px; }
+  .chronology-letter-card { grid-template-columns: 1fr 105px; min-height: 160px; }
+  .chronology-letter-card > div { padding: 20px 15px; }
+  .chronology-letter-card h3 { font-size: 19px; }
+  .chronology-letter-card p:not(.book-eyebrow) { font-size: 11px; }
+  .chronology-letter-card span { margin-top: 14px; font-size: 11px; }
   .book-section-head { display: block; margin-bottom: 25px; }
   .book-section-head h2 { margin-top: 11px; font-size: 27px; }
   .book-section-head > p, .book-section-head > span { display: block; margin-top: 13px; }
   .book-handwritten { font-size: 15px; }
   .origin-entry { grid-template-columns: 38px 1fr 24px; gap: 11px; padding: 23px 2px; }
   .origin-number { font-size: 25px; }.origin-entry h3 { font-size: 20px; }.origin-entry p { font-size: 12px; }
+  .book-travel-route { margin-bottom: 13px; }
   .book-trip-grid { grid-template-columns: 1fr; gap: 34px; }
+  .book-trip-card, .book-trip-card.is-featured { grid-column: span 1; }
   .trip-card-link { padding: 11px 11px 20px; }
   .trip-card-image { aspect-ratio: 1.15; }.trip-card-location { bottom: 22px; left: 20px; font-size: 43px; }
   .trip-card-copy { padding: 20px 8px 0; }.trip-card-date { font-size: 10px; }.trip-card-date i { font-size: 10px; }.trip-card-copy h3 { margin-top: 15px; font-size: 25px; }.trip-card-copy p { font-size: 12px; }
   .trip-card-open { margin-top: 22px; padding-top: 14px; font-size: 13px; }
   .trip-card-credit { font-size: 10px; }
-  .book-travels { padding-bottom: 30px; }.book-year-two { padding-top: 30px; }.book-year-two h2 { font-size: 33px; }.book-endmark { gap: 14px; margin-top: 45px; font-size: 8px; }
+  .book-travels { padding-bottom: 30px; }.book-year-two { margin-top: 8px; padding: 48px 0 0; }.book-year-two h2 { font-size: 33px; }.book-endmark { gap: 14px; margin-top: 45px; font-size: 8px; }
 
   .journal-book, .anniversary-book { padding: 0 22px 95px; }
   .journal-topbar { min-height: 65px; gap: 14px; }.journal-topbar > a { font-size: 11px; }.journal-topbar > span { display: none; }
   .journal-cover { display: flex; flex-direction: column; align-items: stretch; gap: 35px; padding: 33px 0 40px; }
+  .kunming-journal .journal-cover-copy { order: 1; }
+  .kunming-journal .journal-cover-picture { order: 2; }
   .journal-cover h1 { margin: 20px 0 20px; font-size: clamp(38px, 11.4vw, 56px); line-height: 1.28; }
   .journal-cover-date { font-size: 11px; gap: 12px; }.journal-cover-date > span { padding-left: 12px; font-size: 10px; }
   .journal-cover-intro { max-width: none; margin-top: 22px !important; font-size: 15px; line-height: 1.95; }
   .journal-read-link { margin-top: 15px; font-size: 12px; }.journal-location { margin-top: 14px; }
   .journal-cover-picture { width: calc(100% - 8px); margin: 0 auto; padding: 10px 10px 12px; transform: rotate(1.5deg); }
   .journal-cover-picture > .memory-photo .memory-photo-open { aspect-ratio: 1.2; }
+  .kunming-journal .journal-cover-picture > .memory-photo .memory-photo-open { aspect-ratio: 1.33; }
   .journal-cover-picture .memory-photo figcaption { padding: 12px 2px 0; font-size: 11px; }.journal-cover-picture .memory-photo figcaption small { font-size: 9px; }
   .cover-date-stamp { right: -14px; bottom: 65px; width: 79px; padding: 9px 5px; }.cover-date-stamp small { font-size: 7px; }.cover-date-stamp strong { font-size: 36px; }.cover-date-stamp i { font-size: 9px; }
   .memory-tape { width: 86px; left: calc(50% - 43px); height: 25px; top: -12px; }
@@ -351,7 +553,39 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
   .diary-original-quote { margin: 32px -7px; padding: 23px 20px; font-size: 22px; }
   .diary-photo-interlude { margin: 33px -12px; }.diary-photo-interlude .memory-photo-open { aspect-ratio: 1.22; }.diary-photo-interlude .memory-photo figcaption { padding-inline: 8px; }
   .place-photos { padding: 14px; }.place-photos-heading { gap: 7px; margin-bottom: 14px; }.place-photos-heading > span { flex-basis: 27px; font-size: 21px; }.place-photos-heading strong { font-size: 18px; }.place-photos-heading small { font-size: 9px; letter-spacing: .05em; }.place-photos-heading > i { font-size: 9px; }
-  .place-photos-pair { grid-template-columns: minmax(0, 1fr); }.place-photos .memory-photo figcaption { padding-inline: 0; }
+  .place-photos-pair, .place-photos-gallery { grid-template-columns: minmax(0, 1fr); }.place-photos-gallery .memory-photo:first-child { grid-column: auto; }.place-photos .memory-photo figcaption { padding-inline: 0; }
+  .kunming-journal .place-photos,
+  .kunming-journal .diary-day:nth-child(even) .place-photos {
+    display: block;
+    margin-inline: -12px;
+    padding: 20px 12px 18px;
+    background: linear-gradient(90deg, #ffffff40, #e7f3ef66, transparent);
+  }
+  .kunming-journal .place-photos-heading,
+  .kunming-journal .diary-day:nth-child(even) .place-photos-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 15px;
+    padding: 0;
+    border: 0;
+  }
+  .kunming-journal .place-photos-heading > span,
+  .kunming-journal .diary-day:nth-child(even) .place-photos-heading > span {
+    flex: 0 0 27px;
+    margin: 0;
+    font-size: 22px;
+  }
+  .kunming-journal .place-photos-heading > p { gap: 3px; }
+  .kunming-journal .place-photos-heading strong { font-size: 18px; }
+  .kunming-journal .place-photos-heading > i { display: none; }
+  .kunming-journal .place-photos-grid,
+  .kunming-journal .diary-day:nth-child(even) .place-photos-grid { grid-template-columns: minmax(0, 1fr); }
+  .kunming-journal .place-photos[data-place-photos="昆明的第一眼"] .place-photos-grid { grid-template-columns: minmax(0, 1fr); }
+  .kunming-journal .place-photos-gallery .memory-photo:first-child { grid-column: auto; }
+  .kunming-journal .place-photos-grid .memory-photo { padding: 6px 6px 7px; }
+  .kunming-journal .place-photos-grid .memory-photo:nth-child(2n),
+  .kunming-journal .place-photos-grid .memory-photo:nth-child(3n) { transform: none; }
   .polaroid-interlude { width: calc(100% - 8px); margin: 35px auto; padding: 10px; }.polaroid-interlude .memory-photo-open { aspect-ratio: 1.3; }
   .memory-photo figcaption { font-size: 11px; }.memory-photo figcaption small { font-size: 10px; line-height: 1.8; }
   .diary-cinema-ticket { width: calc(100% - 32px); padding: 22px; }.diary-cinema-ticket > strong { font-size: 27px; }

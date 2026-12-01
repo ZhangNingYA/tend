@@ -71,12 +71,13 @@ function CommentEntry({ comment, canEdit, editing, editingBody, busy, onEdit, on
 
 function InlineThread({ anchorKey, comments, selected, me, loginOpen, password, draft, editingId, editingBody, busy, error, onActivate, onLoginOpen, onPassword, onLogin, onLogout, onDraft, onSubmit, onEditStart, onEditBody, onEditSave, onEditCancel, onDelete }) {
   const active = selected?.anchorKey === anchorKey;
+  if (!comments.length && !active) return null;
   return (
     <div className={`comment-thread ${active ? 'is-active' : ''}`} data-comment-thread={anchorKey} role="region" aria-label="句子留言">
-      <div className="comment-thread-head">
-        <span className="comment-thread-label">{comments.length ? `${comments.length} 条留言` : '还没有留言'}</span>
+      {comments.length > 0 && <div className="comment-thread-head">
+        <span className="comment-thread-label">{comments.length} 条留言</span>
         {!active && <button className="comment-thread-open" type="button" onClick={onActivate}>写留言</button>}
-      </div>
+      </div>}
 
       {comments.length > 0 && (
         <div className="comment-thread-list">

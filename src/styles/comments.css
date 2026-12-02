@@ -89,15 +89,13 @@
 .comment-entry.is-pp .comment-bubble::after { right: -5px; border-right: 1px solid #ecdcd5; border-bottom: 1px solid #ecdcd5; background: #fbf2ee; transform: skewY(-35deg); }
 .comment-entry-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: #806e60; font-size: 11px; }
 .comment-entry-author { display: inline-flex; align-items: center; gap: 6px; }
-.comment-entry-author i { display: inline-grid; min-width: 18px; height: 18px; padding: 0 4px; place-items: center; border-radius: 999px; background: #d9c7b7; color: #725848; font-size: 10px; font-style: normal; white-space: nowrap; }
+.comment-entry-author strong { font-weight: 500; }
 .comment-entry-meta time { color: #ad9e91; font-size: 10px; }
 .comment-entry-body { display: block; margin-top: 4px; color: #514942; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-entry.is-bb .comment-entry-meta { color: #6c7d72; }
 .comment-entry.is-bb .comment-entry-meta time { color: #9cac9f; }
 .comment-entry.is-pp .comment-entry-meta { color: #80675d; }
 .comment-entry.is-pp .comment-entry-meta time { color: #b39a90; }
-.comment-entry.is-bb .comment-entry-author i { background: #d7e5da; color: #587060; }
-.comment-entry.is-pp .comment-entry-author i { background: #eedbd3; color: #86665b; }
 .comment-entry-actions { display: flex; gap: 12px; margin-top: 5px; font-size: 11px; }
 .comment-entry-editing form { display: block; }
 .comment-thread-composer { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--book-rule, #dcd5c8) 75%, transparent); }

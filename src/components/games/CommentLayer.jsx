@@ -61,7 +61,7 @@ function CommentEntry({ comment, canEdit, editing, editingBody, busy, onEdit, on
   return (
     <span className={`comment-entry ${side}`}>
       <span className="comment-bubble">
-        <span className="comment-entry-meta"><span className="comment-entry-author" title={comment.authorName} aria-label={`留言者 ${comment.authorName}`}><i aria-hidden="true">{compactAuthorLabel(comment.authorId)}</i><strong>{compactAuthorLabel(comment.authorId)}</strong></span><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}</time></span>
+        <span className="comment-entry-meta"><span className="comment-entry-author" title={comment.authorName} aria-label={`留言者 ${comment.authorName}`}><strong>{compactAuthorLabel(comment.authorId)}</strong></span><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}</time></span>
         <span className="comment-entry-body">{comment.body}</span>
         {canEdit && <span className="comment-entry-actions"><button type="button" onClick={onEdit}>修改</button><button type="button" onClick={onDelete}>删除</button></span>}
       </span>

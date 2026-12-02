@@ -5,6 +5,10 @@ interface Props { photos: MemoryPhoto[] }
 const { photos } = Astro.props;
 const imageSrc = (photo: MemoryPhoto) => `/images/memories/${photo.name}.webp`;
 const thumbnailSrc = (photo: MemoryPhoto) => `/images/memories/${photo.name}-small.webp`;
+const rows = [
+  photos.filter((_, index) => index % 2 === 0),
+  photos.filter((_, index) => index % 2 === 1),
+];
 ---
 
 <section class="kunming-photo-flow" data-book-reveal aria-labelledby="kunming-photo-flow-title">
@@ -14,15 +18,17 @@ const thumbnailSrc = (photo: MemoryPhoto) => `/images/memories/${photo.name}-sma
     <p class="book-handwritten">每一张，都是和你一起的某一刻。</p>
   </header>
   <div class="kunming-photo-flow-viewport">
-    <div class="kunming-photo-flow-track">
-      {photos.map((photo) => <figure class="kunming-photo-flow-item">
-        <button class="kunming-photo-flow-open" type="button" data-memory-photo={imageSrc(photo)} data-photo-caption={photo.caption} aria-label={`放大照片：${photo.alt}`}>
-          <img src={thumbnailSrc(photo)} width="640" height="640" alt={photo.alt} loading="lazy" decoding="async" />
-        </button>
-      </figure>)}
-      {photos.map((photo) => <figure class="kunming-photo-flow-item" aria-hidden="true">
-        <img src={thumbnailSrc(photo)} width="640" height="640" alt="" loading="lazy" decoding="async" />
-      </figure>)}
-    </div>
+    {rows.map((row, rowIndex) => <div class:list={['kunming-photo-flow-row', rowIndex === 1 && 'is-reverse']}>
+      <div class="kunming-photo-flow-track">
+        {row.map((photo, photoIndex) => <figure class:list={['kunming-photo-flow-item', photoIndex === 0 && 'is-flow-lead']}>
+          <button class="kunming-photo-flow-open" type="button" data-memory-photo={imageSrc(photo)} data-photo-caption={photo.caption} aria-label={`放大照片：${photo.alt}`}>
+            <img src={thumbnailSrc(photo)} width="640" height="640" alt={photo.alt} loading="lazy" decoding="async" />
+          </button>
+        </figure>)}
+        {row.map((photo, photoIndex) => <figure class:list={['kunming-photo-flow-item', 'is-flow-copy', photoIndex === 0 && 'is-flow-lead']} aria-hidden="true">
+          <img src={thumbnailSrc(photo)} width="640" height="640" alt="" loading="lazy" decoding="async" />
+        </figure>)}
+      </div>
+    </div>)}
   </div>
 </section>

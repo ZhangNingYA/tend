@@ -7,25 +7,93 @@ import '../styles/site.css';
 
 <!doctype html>
 <html lang="zh-CN">
-  <head><BaseHead title={SITE_TITLE} description="Tend：两个持续生长的内容模块，记录 AI Agent 与项目实践。" /></head>
+  <head>
+    <BaseHead title={SITE_TITLE} description="Tend 轨道工作台，记录 AI Agent 实验与正在构建的项目。" />
+  </head>
   <body class="site-page home-page">
     <ModuleHeader />
+
     <main class="home-frame">
-      <section class="home-intro" aria-labelledby="home-title">
-        <div class="home-intro-copy">
-          <p class="eyebrow"><span class="eyebrow-line"></span> TEND / WORKSPACE</p>
-          <h1 id="home-title">个人工作台</h1>
+      <section class="home-hero" aria-labelledby="home-title">
+        <div class="home-hero-copy">
+          <div class="home-status-line">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>MISSION CONTROL / ONLINE</span>
+            <span class="home-status-time">UTC+08:00</span>
+          </div>
+          <p class="home-kicker">TEND / ORBITAL WORKSPACE</p>
+          <h1 id="home-title">把想法<br /><em>送入轨道。</em></h1>
+          <p class="home-lede">一个持续运行的个人工作台，收集智能体实验，推进正在发生的项目，让每个念头都有下一次发射窗口。</p>
+          <div class="home-hero-actions">
+            <a class="home-primary-action" href="#modules">查看任务舱 <span aria-hidden="true">↓</span></a>
+            <span class="home-action-note">TEND-01 / READY FOR LAUNCH</span>
+          </div>
+        </div>
+
+        <div class="home-orbit-panel" aria-label="Tend 任务轨道示意图">
+          <div class="orbit-panel-top"><span>FLIGHT DECK</span><span>01 — 02</span></div>
+          <div class="orbit-scene">
+            <div class="scene-stars scene-stars-a" aria-hidden="true"></div>
+            <div class="scene-stars scene-stars-b" aria-hidden="true"></div>
+            <div class="orbit-path orbit-path-outer" aria-hidden="true"></div>
+            <div class="orbit-path orbit-path-inner" aria-hidden="true"></div>
+            <div class="orbit-node orbit-node-top" aria-hidden="true"></div>
+            <div class="orbit-node orbit-node-bottom" aria-hidden="true"></div>
+            <div class="astronaut-helmet" aria-hidden="true">
+              <div class="helmet-ring"></div>
+              <div class="helmet-shell">
+                <div class="helmet-visor"><span></span></div>
+                <div class="helmet-glint"></div>
+                <div class="helmet-badge">T</div>
+              </div>
+              <div class="helmet-neck"></div>
+            </div>
+            <div class="scene-label scene-label-top"><span class="label-line"></span><span>CREW UNIT</span></div>
+            <div class="scene-label scene-label-bottom"><span>DEEP WORK / 24.6°</span><span class="label-line"></span></div>
+          </div>
+          <div class="orbit-panel-bottom"><span><i></i> SIGNAL STABLE</span><span>LAT 31°N / LON 120°E</span></div>
         </div>
       </section>
 
-      <section class="home-shelves" aria-labelledby="shelves-title">
-        <div class="home-shelves-heading"><p id="shelves-title" class="eyebrow"><span class="eyebrow-line"></span> TWO MODULES</p></div>
-        <div class="home-shelf-grid">
-          <a class="home-shelf home-shelf-agent" href="/ai-agent/"><div class="shelf-top"><span>01</span><span class="shelf-arrow">↗</span></div><div class="shelf-copy"><p>AI Agent</p></div><div class="shelf-footer"><span>open</span></div></a>
-          <a class="home-shelf home-shelf-projects" href="/projects/"><div class="shelf-top"><span>02</span><span class="shelf-arrow">↗</span></div><div class="shelf-copy"><p>Projects</p></div><div class="shelf-footer"><span>open</span></div></a>
+      <section class="home-telemetry" aria-label="任务遥测信息">
+        <div><span class="telemetry-label">CURRENT PHASE</span><strong>ORBITAL BUILD</strong></div>
+        <div><span class="telemetry-label">ACTIVE MODULES</span><strong>02</strong></div>
+        <div><span class="telemetry-label">LAST TRANSMISSION</span><strong>JUST NOW</strong></div>
+        <div><span class="telemetry-label">NEXT WINDOW</span><strong>OPEN</strong></div>
+      </section>
+
+      <section class="home-modules" id="modules" aria-labelledby="modules-title">
+        <div class="section-heading">
+          <div>
+            <p class="home-kicker">MISSION DIRECTORY / 02</p>
+            <h2 id="modules-title">进入任务舱</h2>
+          </div>
+          <p class="section-heading-note">选择一个坐标，开始探索。</p>
+        </div>
+
+        <div class="home-module-grid">
+          <a class="home-module-card home-module-agent" href="/ai-agent/">
+            <div class="module-card-top"><span class="module-index">01 / AI AGENT</span><span class="module-card-arrow" aria-hidden="true">↗</span></div>
+            <div class="module-card-graphic" aria-hidden="true"><span class="radar-ring ring-one"></span><span class="radar-ring ring-two"></span><span class="radar-sweep"></span><span class="radar-dot dot-one"></span><span class="radar-dot dot-two"></span></div>
+            <div class="module-card-body"><h3>智能体实验舱</h3><p>关于工具调用、系统设计与评测的连续记录。把问题拆开，逐个验证，再把可复用的答案送回轨道。</p></div>
+            <div class="module-card-footer"><span>进入模块</span><span>AI / SYSTEMS</span></div>
+          </a>
+          <a class="home-module-card home-module-projects" href="/projects/">
+            <div class="module-card-top"><span class="module-index">02 / PROJECTS</span><span class="module-card-arrow" aria-hidden="true">↗</span></div>
+            <div class="module-card-graphic module-card-graphic-project" aria-hidden="true"><span class="project-orbit project-orbit-one"></span><span class="project-orbit project-orbit-two"></span><span class="project-planet"></span><span class="project-signal"></span></div>
+            <div class="module-card-body"><h3>建造中的项目</h3><p>从第一个草图到可以交付的版本。这里记录正在搭建、已经发射，以及下一次迭代的东西。</p></div>
+            <div class="module-card-footer"><span>进入模块</span><span>BUILD / SHIP</span></div>
+          </a>
         </div>
       </section>
+
+      <section class="home-manifesto" aria-label="工作台宣言">
+        <span class="manifesto-mark" aria-hidden="true">✦</span>
+        <p>「保持好奇，保持发射。」</p>
+        <span class="manifesto-code">TEND / KEEP EXPLORING</span>
+      </section>
     </main>
-    <footer class="site-footer"><span>Tend / personal workspace</span><span>AI Agent + Projects</span></footer>
+
+    <footer class="site-footer"><span>Tend / orbital workspace</span><span>AI Agent + Projects / 2026</span></footer>
   </body>
 </html>

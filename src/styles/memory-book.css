@@ -402,6 +402,28 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 .diary-little-note > p { font: 21px/2 'Kaiti SC', KaiTi, serif; }
 .diary-little-note em { color: var(--book-accent); font-style: normal; }
 .diary-little-note small { display: block; margin-top: 10px; color: #6d7d79; font-size: 10px; }
+.kunming-photo-flow {
+  margin: 78px -28px 0;
+  padding: 36px 28px 42px;
+  overflow: hidden;
+  border-block: 1px solid var(--book-rule);
+  background: linear-gradient(180deg, #ffffff36, #e7f3ef66 58%, transparent);
+}
+.kunming-photo-flow-head { width: min(660px, 100%); margin: 0 auto 25px; text-align: center; }
+.kunming-photo-flow-head h2 { margin-top: 10px; font: 500 clamp(26px, 3vw, 36px)/1.5 'Memory Song', 'Songti SC', STSong, serif; }
+.kunming-photo-flow-head > .book-handwritten { display: block; margin-top: 9px; }
+.kunming-photo-flow-viewport { margin-inline: -28px; overflow: hidden; padding: 9px 28px 16px; mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+.kunming-photo-flow-track { display: flex; width: max-content; gap: 15px; animation: kunming-photo-flow 82s linear infinite; will-change: transform; }
+.kunming-photo-flow:hover .kunming-photo-flow-track,
+.kunming-photo-flow:focus-within .kunming-photo-flow-track { animation-play-state: paused; }
+.kunming-photo-flow-item { width: clamp(132px, 16vw, 188px); flex: 0 0 auto; padding: 7px 7px 9px; border: 1px solid #d8e6e2; background: #fffefa; box-shadow: 0 8px 18px #3e655d12; transform: rotate(-1.1deg); }
+.kunming-photo-flow-item:nth-child(3n) { transform: rotate(1deg); }
+.kunming-photo-flow-item:nth-child(4n) { transform: rotate(-.4deg); }
+.kunming-photo-flow-open { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; background: #e9f1ef; cursor: zoom-in; }
+.kunming-photo-flow-item img { display: block; width: 100%; aspect-ratio: .84; object-fit: cover; transition: transform .7s cubic-bezier(.22, .8, .28, 1); }
+.kunming-photo-flow-item:hover img,
+.kunming-photo-flow-item:focus-within img { transform: scale(1.05); }
+@keyframes kunming-photo-flow { to { transform: translateX(calc(-50% - 7.5px)); } }
 .journal-ending { width: min(850px, 100%); margin: 58px auto 0; text-align: center; }
 .kunming-journal .journal-ending > .book-handwritten { display: inline-block; animation: kunming-ending-breathe 4.5s ease-in-out infinite; }
 .kunming-journal .journal-next > a { transition: transform .3s ease, color .3s ease; }
@@ -633,6 +655,11 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
   .diary-cinema-ticket { width: calc(100% - 32px); padding: 22px; }.diary-cinema-ticket > strong { font-size: 27px; }
   .cinema-memory { padding: 14px 14px 20px; }.cinema-memory .memory-photo figcaption { padding-inline: 0; }.cinema-memory-eyebrow { gap: 9px; font-size: 10px; letter-spacing: .04em; }
   .diary-day-end { margin-top: 36px; }
+  .kunming-photo-flow { margin: 52px -22px 0; padding: 28px 22px 32px; }
+  .kunming-photo-flow-head { margin-bottom: 19px; }.kunming-photo-flow-head h2 { font-size: 27px; }.kunming-photo-flow-head > .book-handwritten { font-size: 14px; }
+  .kunming-photo-flow-viewport { margin-inline: -22px; padding: 7px 22px 13px; }
+  .kunming-photo-flow-track { gap: 10px; animation-duration: 68s; }
+  .kunming-photo-flow-item { width: 128px; padding: 6px 6px 8px; }
   .journal-ending { margin-top: 42px; }.journal-next { gap: 20px; margin-top: 35px; }.journal-next strong { font-size: 17px; }.journal-next small { font-size: 10px; }
 
   .anniversary-heading { padding-top: 38px; }.anniversary-heading h1 { font-size: 30px; line-height: 1.75; }.anniversary-heading > p:last-of-type { font-size: 12px; }.anniversary-one { margin-top: 24px; font-size: 105px; width: 125px; }
@@ -646,6 +673,8 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 }
 @media (prefers-reduced-motion: reduce) {
   .memory-book *, .memory-book *::before, .memory-book *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .kunming-photo-flow-viewport { overflow-x: auto; mask-image: none; }
+  .kunming-photo-flow-track { width: max-content; }
 }
 @media print {
   .memory-music, .memory-lightbox, .diary-daynav, .journal-read-link, .journal-next { display: none !important; }

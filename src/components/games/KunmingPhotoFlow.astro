@@ -1,0 +1,28 @@
+---
+import type { MemoryPhoto } from '../../data/travelDiary';
+
+interface Props { photos: MemoryPhoto[] }
+const { photos } = Astro.props;
+const imageSrc = (photo: MemoryPhoto) => `/images/memories/${photo.name}.webp`;
+const thumbnailSrc = (photo: MemoryPhoto) => `/images/memories/${photo.name}-small.webp`;
+---
+
+<section class="kunming-photo-flow" data-book-reveal aria-labelledby="kunming-photo-flow-title">
+  <header class="kunming-photo-flow-head">
+    <p class="book-eyebrow">52 MOMENTS / 昆明七天</p>
+    <h2 id="kunming-photo-flow-title">把这七天，再看一遍。</h2>
+    <p class="book-handwritten">每一张，都是和你一起的某一刻。</p>
+  </header>
+  <div class="kunming-photo-flow-viewport">
+    <div class="kunming-photo-flow-track">
+      {photos.map((photo) => <figure class="kunming-photo-flow-item">
+        <button class="kunming-photo-flow-open" type="button" data-memory-photo={imageSrc(photo)} data-photo-caption={photo.caption} aria-label={`放大照片：${photo.alt}`}>
+          <img src={thumbnailSrc(photo)} width="640" height="640" alt={photo.alt} loading="lazy" decoding="async" />
+        </button>
+      </figure>)}
+      {photos.map((photo) => <figure class="kunming-photo-flow-item" aria-hidden="true">
+        <img src={thumbnailSrc(photo)} width="640" height="640" alt="" loading="lazy" decoding="async" />
+      </figure>)}
+    </div>
+  </div>
+</section>

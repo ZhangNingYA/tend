@@ -10,9 +10,17 @@ export function splitCommentSentences(value: string): CommentSentence[] {
   if (!normalized) return [];
 
   const matches = normalized.match(sentencePattern) ?? [normalized];
-  return matches
-    .map((text) => text.trim())
-    .filter(Boolean)
+  const sentences = [];
+  matches.forEach((match) => {
+    const text = match.trim();
+    if (!text) return;
+    if (text === '**' && sentences.length) {
+      sentences[sentences.length - 1] += text;
+      return;
+    }
+    sentences.push(text);
+  });
+  return sentences
     .map((text, index) => ({ text, index }));
 }
 

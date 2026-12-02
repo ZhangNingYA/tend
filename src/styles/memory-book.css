@@ -444,7 +444,30 @@ html:has(.journal-book), body:has(.journal-book) { overflow-x: clip; }
 .journal-next strong { font: 500 19px/1.7 'Memory Song', 'Songti SC', STSong, serif; }
 
 /* A letter that opens with a tap, and the manuscript's complete afterword. */
-.anniversary-book { --book-accent: #97594f; --book-tint: #efe0d8; }
+.anniversary-book { position: relative; isolation: isolate; overflow: clip; --book-accent: #97594f; --book-tint: #efe0d8; }
+.anniversary-book::before,
+.anniversary-book::after { position: absolute; z-index: -1; inset: -15%; pointer-events: none; content: ''; }
+.anniversary-book::before {
+  background:
+    radial-gradient(circle at 16% 14%, #e8c6b52e 0, transparent 25%),
+    radial-gradient(circle at 84% 42%, #d6b8a522 0, transparent 28%),
+    radial-gradient(circle at 42% 90%, #e6c8b51f 0, transparent 24%);
+  animation: anniversary-ambient-glow 18s ease-in-out infinite alternate;
+}
+.anniversary-book::after {
+  background-image: radial-gradient(#b8897624 .8px, transparent .8px);
+  background-size: 74px 74px;
+  opacity: .38;
+  animation: anniversary-ambient-dust 24s linear infinite;
+}
+.anniversary-book .journal-shell { position: relative; z-index: 1; }
+@keyframes anniversary-ambient-glow {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); }
+  to { transform: translate3d(2%, 1%, 0) scale(1.06); }
+}
+@keyframes anniversary-ambient-dust {
+  to { background-position: 37px 48px; }
+}
 .anniversary-heading { padding: 60px 0 40px; text-align: center; }
 .anniversary-one { position: relative; width: 145px; margin: 24px auto 18px; color: #aa7660; font: italic 122px/1 Georgia, serif; }
 .anniversary-one > span { display: inline-block; margin-left: 2px; font: italic 33px Georgia, serif; }

@@ -1,17 +1,17 @@
 :root {
-  --site-bg: #07111f;
-  --site-surface: #0c1d30;
-  --site-surface-raised: #10263c;
-  --site-surface-soft: #132c45;
-  --site-ink: #edf6f7;
-  --site-muted: #8da6b4;
-  --site-faint: #5d7889;
-  --site-line: rgba(147, 190, 205, .22);
-  --site-cyan: #6de0fb;
-  --site-cyan-soft: rgba(109, 224, 251, .12);
-  --site-orange: #ff9b67;
-  --site-gold: #f4d17b;
-  --site-shadow: rgba(0, 0, 0, .32);
+  --site-bg: #f2fbff;
+  --site-surface: #ffffff;
+  --site-surface-raised: #f7fdff;
+  --site-surface-soft: #e3f6ff;
+  --site-ink: #0e3858;
+  --site-muted: #4f738d;
+  --site-faint: #7897aa;
+  --site-line: rgba(38, 111, 153, .19);
+  --site-cyan: #087fc2;
+  --site-cyan-soft: rgba(8, 127, 194, .1);
+  --site-orange: #f47f42;
+  --site-gold: #f1b94f;
+  --site-shadow: rgba(18, 92, 132, .16);
 }
 
 .site-page {
@@ -672,4 +672,176 @@
 
 @media (prefers-reduced-motion: reduce) {
   .module-nav a, .home-primary-action, .home-module-card, .module-feature, .module-entry { transition: none; }
+}
+
+
+/* Bright sky / earth visual direction */
+.site-page {
+  background-image:
+    radial-gradient(circle at 8% 7%, rgba(89, 202, 239, .34), transparent 28rem),
+    radial-gradient(circle at 91% 14%, rgba(255, 221, 133, .34), transparent 23rem),
+    linear-gradient(rgba(242, 251, 255, .82), rgba(242, 251, 255, .82)),
+    radial-gradient(circle, rgba(29, 127, 176, .34) 0 1px, transparent 1.4px);
+}
+
+.module-header {
+  border-bottom-color: rgba(38, 111, 153, .16);
+  background: rgba(255, 255, 255, .78);
+}
+
+.module-brand-mark {
+  color: #fff;
+  background: var(--site-cyan);
+  border-color: var(--site-cyan);
+  box-shadow: 0 0 18px rgba(8, 127, 194, .23);
+}
+
+.module-nav a::after { background: var(--site-cyan); }
+.home-hero { border-bottom-color: var(--site-line); }
+.home-status-line { color: var(--site-muted); }
+.home-status-time { color: var(--site-faint); }
+.home-kicker { color: var(--site-cyan); }
+.home-kicker::before { background: var(--site-cyan); }
+.home-hero h1 { color: var(--site-ink); }
+.home-hero h1 em { color: var(--site-cyan); }
+.home-lede { color: var(--site-muted); }
+.home-primary-action { color: #fff !important; background: var(--site-cyan); border-color: var(--site-cyan); box-shadow: 0 7px 16px rgba(8, 127, 194, .2); }
+.home-primary-action:hover { color: var(--site-cyan) !important; background: #fff; }
+
+.home-orbit-panel {
+  border-color: rgba(8, 127, 194, .32);
+  background: linear-gradient(145deg, #d9f7ff 0%, #8edcf6 48%, #ffffff 100%);
+  box-shadow: 18px 18px 0 rgba(35, 128, 169, .09), 0 22px 70px rgba(55, 154, 194, .18);
+}
+.home-orbit-panel::before,
+.home-orbit-panel::after { border-color: var(--site-cyan); }
+.orbit-panel-top,
+.orbit-panel-bottom { color: #39708d; }
+.orbit-panel-bottom span:first-child { color: #086da7; }
+.orbit-panel-bottom i { background: #0aa1c7; box-shadow: 0 0 0 3px rgba(10, 161, 199, .14); }
+.orbit-scene { background-image: radial-gradient(circle at center, rgba(255, 255, 255, .35), transparent 48%); }
+.scene-stars,
+.scene-stars::before,
+.scene-stars::after {
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 58px 24px rgba(255, 255, 255, .86), 143px 76px rgba(8, 127, 194, .6), 249px 39px rgba(255, 255, 255, .9), 323px 116px rgba(255, 255, 255, .72), 391px 55px rgba(8, 127, 194, .55), 435px 180px rgba(255, 255, 255, .78), 91px 230px rgba(255, 255, 255, .86), 277px 271px rgba(8, 127, 194, .5);
+}
+.orbit-path { border-color: rgba(8, 127, 194, .36); }
+.orbit-path-outer { border-color: rgba(8, 127, 194, .29); }
+.orbit-path-inner { border-color: rgba(244, 127, 66, .58); }
+.orbit-node { border-color: #eafaff; background: var(--site-orange); box-shadow: 0 0 0 4px rgba(244, 127, 66, .15), 0 0 14px rgba(244, 127, 66, .52); }
+.orbit-node-bottom { background: var(--site-cyan); box-shadow: 0 0 0 4px rgba(8, 127, 194, .13), 0 0 14px rgba(8, 127, 194, .46); }
+
+.earth-planet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 292px;
+  height: 292px;
+  border: 4px solid rgba(255, 255, 255, .76);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 25%, rgba(255, 255, 255, .75) 0 5%, transparent 17%),
+    radial-gradient(circle at 35% 32%, #6ed9ef 0 8%, #1599d0 44%, #0873b9 72%, #04518e 100%);
+  box-shadow: inset -28px -21px 34px rgba(2, 59, 106, .32), inset 17px 13px 28px rgba(255, 255, 255, .28), 0 18px 42px rgba(5, 91, 140, .24);
+  transform: translate(-50%, -50%);
+}
+.earth-planet::before {
+  position: absolute;
+  top: 24%;
+  left: 15%;
+  width: 77px;
+  height: 49px;
+  border-radius: 58% 42% 55% 41%;
+  background: #5db684;
+  content: '';
+  transform: rotate(-19deg);
+  box-shadow: 87px 37px 0 -12px #4eae7c, 42px 111px 0 -18px #63bd8a, -8px 91px 0 -20px #4cad7c;
+}
+.earth-planet::after {
+  position: absolute;
+  top: 19%;
+  right: 8%;
+  width: 127px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .42);
+  content: '';
+  transform: rotate(-25deg);
+  filter: blur(2px);
+}
+.earth-cloud { position: absolute; z-index: 1; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .5); filter: blur(1px); }
+.earth-cloud-one { top: 60%; left: 8%; width: 68px; transform: rotate(17deg); }
+.earth-cloud-two { right: 10%; bottom: 21%; width: 77px; transform: rotate(-19deg); }
+
+.astronaut-helmet { z-index: 3; }
+.helmet-ring { border-color: rgba(8, 127, 194, .5); box-shadow: 0 0 26px rgba(8, 127, 194, .11); }
+.helmet-shell { border-color: #f8ffff; background: linear-gradient(139deg, #ffffff 1%, #d9f1f5 54%, #8eb8c9 100%); box-shadow: inset -12px -16px 22px rgba(25, 104, 138, .2), 0 18px 32px rgba(5, 84, 126, .2); }
+.helmet-visor { border-color: #5a99b1; background: linear-gradient(144deg, #236c91 4%, #0b3451 63%, #1b89a8 100%); }
+.helmet-visor span { background: rgba(219, 250, 255, .44); }
+.helmet-glint { background: rgba(120, 225, 247, .82); }
+.helmet-badge { color: #fff; background: var(--site-orange); }
+.helmet-neck { border-color: #d8f0f0; background: linear-gradient(90deg, #80aab8, #f5ffff 51%, #91b9c4); }
+.scene-label { color: #39708d; }
+.scene-label-bottom { color: #dc6b38; }
+
+.home-telemetry {
+  overflow: hidden;
+  border: 1px solid rgba(38, 111, 153, .16);
+  border-top: 0;
+  border-radius: 0 0 13px 13px;
+  background: rgba(255, 255, 255, .62);
+  box-shadow: 0 11px 25px rgba(31, 118, 157, .06);
+}
+.home-telemetry > div { border-right-color: rgba(38, 111, 153, .14); }
+.telemetry-label { color: var(--site-faint); }
+.home-telemetry strong { color: var(--site-ink); }
+.home-telemetry > div:nth-child(2) strong { color: var(--site-cyan); }
+.home-telemetry > div:nth-child(4) strong { color: var(--site-orange); }
+
+.home-module-card {
+  border-color: rgba(38, 111, 153, .18);
+  background: linear-gradient(145deg, rgba(255, 255, 255, .97), rgba(226, 247, 255, .92));
+  box-shadow: 0 8px 25px rgba(40, 121, 161, .06);
+}
+.home-module-card:hover { border-color: var(--site-cyan); box-shadow: 0 18px 44px rgba(28, 121, 162, .16); }
+.home-module-projects { background: linear-gradient(145deg, rgba(255, 255, 255, .98), rgba(255, 241, 224, .92)); }
+.module-card-top,
+.module-card-footer { color: var(--site-faint); }
+.module-card-arrow { color: var(--site-cyan); }
+.home-module-projects .module-card-arrow { color: var(--site-orange); }
+.module-card-graphic::before { border-color: rgba(8, 127, 194, .14); }
+.radar-ring { border-color: rgba(8, 127, 194, .4); }
+.ring-two { border-color: rgba(8, 127, 194, .64); }
+.radar-sweep { background: linear-gradient(90deg, rgba(8, 127, 194, .9), transparent); box-shadow: 0 0 10px rgba(8, 127, 194, .5); }
+.radar-dot { background: var(--site-cyan); box-shadow: 0 0 11px rgba(8, 127, 194, .7); }
+.project-orbit { border-color: rgba(244, 127, 66, .44); }
+.project-orbit-two { border-color: rgba(241, 185, 79, .65); }
+.project-planet { box-shadow: 0 0 23px rgba(244, 127, 66, .3); }
+.module-card-body h3 { color: var(--site-ink); }
+.module-card-body p { color: var(--site-muted); }
+.module-card-footer { border-top-color: rgba(38, 111, 153, .16); }
+.module-card-footer span:first-child { color: var(--site-cyan); }
+.home-module-projects .module-card-footer span:first-child { color: var(--site-orange); }
+
+.module-page {
+  --module-bg: #f4fbff;
+  background-color: var(--module-bg);
+  background-image: radial-gradient(circle at 82% 6%, rgba(89, 202, 239, .22), transparent 27rem), linear-gradient(rgba(244, 251, 255, .84), rgba(244, 251, 255, .84)), radial-gradient(circle, rgba(29, 127, 176, .28) 0 1px, transparent 1.4px);
+}
+.module-page.module-projects { --module-bg: #fffaf4; }
+.module-page .module-header { background: color-mix(in srgb, var(--module-bg) 84%, transparent); }
+.module-entry,
+.module-feature { background: rgba(255, 255, 255, .72); box-shadow: 0 8px 24px rgba(30, 113, 150, .05); }
+.module-entry:hover,
+.module-feature:hover { background: rgba(255, 255, 255, .95); }
+.module-entry-title,
+.module-feature-title,
+.module-article-head h1,
+.module-hero h1 { color: var(--module-ink); }
+.module-empty { background: rgba(255, 255, 255, .54); }
+
+@media (max-width: 520px) {
+  .earth-planet { width: 235px; height: 235px; }
+  .astronaut-helmet { transform: translate(-50%, -50%) scale(.82); }
 }

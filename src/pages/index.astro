@@ -6,81 +6,68 @@ import '../styles/site.css';
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
-    <BaseHead title={SITE_TITLE} description="Tend orbital workspace for agents and projects." />
+    <BaseHead title={SITE_TITLE} description="A living workspace for agents, experiments and things in motion." />
   </head>
   <body class="site-page home-page">
     <ModuleHeader />
 
-    <main class="home-frame">
+    <main class="home-shell">
       <section class="home-hero" aria-labelledby="home-title">
-        <div class="home-hero-copy">
-          <div class="home-status-line">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span>MISSION CONTROL / ONLINE</span>
-            <span class="home-status-time">UTC+08:00</span>
-          </div>
-          <p class="home-kicker">TEND / ORBITAL WORKSPACE</p>
-          <h1 id="home-title">BUILD<br /><em>IN ORBIT.</em></h1>
-          <div class="home-hero-actions">
-            <a class="home-primary-action" href="#modules">ENTER DECK <span aria-hidden="true">↓</span></a>
-            <span class="home-action-note">TEND-01 / READY</span>
-          </div>
+        <div class="hero-copy">
+          <div class="hero-index"><span class="signal-mark"></span><span>PERSONAL SYSTEM / 01</span><span class="hero-index-date">2026—NOW</span></div>
+          <p class="hero-kicker">TEND / FIELD INTERFACE</p>
+          <h1 id="home-title">Ideas<br /><span>in motion.</span></h1>
+          <p class="hero-note">A quiet place for active experiments and useful things taking shape.</p>
+          <a class="hero-link" href="#modules"><span>Explore the field</span><b aria-hidden="true">↘</b></a>
         </div>
 
-        <div class="home-orbit-panel" aria-label="Tend orbital diagram">
-          <div class="orbit-panel-top"><span>FLIGHT DECK</span><span>01 — 02</span></div>
-          <div class="orbit-scene">
-            <div class="scene-stars scene-stars-a" aria-hidden="true"></div>
-            <div class="scene-stars scene-stars-b" aria-hidden="true"></div>
-            <div class="earth-planet" aria-hidden="true"><span class="earth-cloud earth-cloud-one"></span><span class="earth-cloud earth-cloud-two"></span></div>
-            <div class="orbit-path orbit-path-outer" aria-hidden="true"></div>
-            <div class="orbit-path orbit-path-inner" aria-hidden="true"></div>
-            <div class="orbit-node orbit-node-top" aria-hidden="true"></div>
-            <div class="orbit-node orbit-node-bottom" aria-hidden="true"></div>
-            <img class="astronaut-asset" src="/images/astronaut-svgrepo.svg" alt="" aria-hidden="true" />
-            <div class="scene-label scene-label-top"><span class="label-line"></span><span>CREW UNIT</span></div>
-            <div class="scene-label scene-label-bottom"><span>DEEP WORK / 24.6°</span><span class="label-line"></span></div>
-          </div>
-          <div class="orbit-panel-bottom"><span><i></i> SIGNAL STABLE</span><span>LAT 31°N / LON 120°E</span></div>
+        <div class="hero-atmosphere" aria-label="Ambient field visualization">
+          <div class="atmosphere-grid" aria-hidden="true"></div>
+          <div class="atmosphere-glow atmosphere-glow-blue" aria-hidden="true"></div>
+          <div class="atmosphere-glow atmosphere-glow-lilac" aria-hidden="true"></div>
+          <div class="atmosphere-orb" aria-hidden="true"><span></span><i></i></div>
+          <div class="atmosphere-caption"><span>LIVE FIELD</span><strong>02</strong></div>
+          <div class="atmosphere-note atmosphere-note-top">SIGNAL / 04.21</div>
+          <div class="atmosphere-note atmosphere-note-bottom">SOFT / FOCUSED</div>
+          <div class="atmosphere-cross atmosphere-cross-one" aria-hidden="true"></div>
+          <div class="atmosphere-cross atmosphere-cross-two" aria-hidden="true"></div>
         </div>
       </section>
 
-      <section class="home-telemetry" aria-label="Mission telemetry">
-        <div><span class="telemetry-label">PHASE</span><strong>BUILD</strong></div>
-        <div><span class="telemetry-label">MODULES</span><strong>02</strong></div>
-        <div><span class="telemetry-label">SIGNAL</span><strong>STABLE</strong></div>
-        <div><span class="telemetry-label">WINDOW</span><strong>OPEN</strong></div>
+      <section class="home-strip" aria-label="Workspace status">
+        <span>OPEN STUDIO</span><span class="strip-line"></span><span>02 ACTIVE SPACES</span><span class="strip-line"></span><span class="strip-live"><i></i> ONLINE</span>
       </section>
 
       <section class="home-modules" id="modules" aria-labelledby="modules-title">
         <div class="section-heading">
-          <div>
-            <p class="home-kicker">MISSION DIRECTORY / 02</p>
-            <h2 id="modules-title">MISSION DECK</h2>
-          </div>
-          <p class="section-heading-note">SELECT MODULE</p>
+          <div><p class="section-overline">INDEX / 02</p><h2 id="modules-title">The workspace</h2></div>
+          <span class="section-side-note">Small systems.<br />Long arcs.</span>
         </div>
 
-        <div class="home-module-grid">
-          <a class="home-module-card home-module-agent" href="/ai-agent/">
-            <div class="module-card-top"><span class="module-index">01 / AI AGENT</span><span class="module-card-arrow" aria-hidden="true">↗</span></div>
-            <div class="module-card-graphic" aria-hidden="true"><span class="radar-ring ring-one"></span><span class="radar-ring ring-two"></span><span class="radar-sweep"></span><span class="radar-dot dot-one"></span><span class="radar-dot dot-two"></span></div>
-            <div class="module-card-body"><h3>AGENT LAB</h3></div>
-            <div class="module-card-footer"><span>OPEN</span><span>AI / SYSTEMS</span></div>
+        <div class="module-bento">
+          <a class="module-tile module-tile-agent" href="/ai-agent/">
+            <div class="tile-head"><span>01 / AI AGENT</span><b aria-hidden="true">↗</b></div>
+            <div class="tile-art tile-art-signal" aria-hidden="true"><span class="signal-wave signal-wave-one"></span><span class="signal-wave signal-wave-two"></span><span class="signal-core"></span><span class="signal-pulse"></span></div>
+            <div class="tile-bottom"><h3>Agent lab</h3><span>OPEN SPACE</span></div>
           </a>
-          <a class="home-module-card home-module-projects" href="/projects/">
-            <div class="module-card-top"><span class="module-index">02 / PROJECTS</span><span class="module-card-arrow" aria-hidden="true">↗</span></div>
-            <div class="module-card-graphic module-card-graphic-project" aria-hidden="true"><span class="project-orbit project-orbit-one"></span><span class="project-orbit project-orbit-two"></span><span class="project-planet"></span><span class="project-signal"></span></div>
-            <div class="module-card-body"><h3>PROJECTS</h3></div>
-            <div class="module-card-footer"><span>OPEN</span><span>BUILD / SHIP</span></div>
+          <a class="module-tile module-tile-projects" href="/projects/">
+            <div class="tile-head"><span>02 / PROJECTS</span><b aria-hidden="true">↗</b></div>
+            <div class="tile-art tile-art-shape" aria-hidden="true"><span class="shape-ring shape-ring-one"></span><span class="shape-ring shape-ring-two"></span><span class="shape-sun"></span><span class="shape-thread"></span></div>
+            <div class="tile-bottom"><h3>Build log</h3><span>OPEN SPACE</span></div>
           </a>
+          <div class="module-tile module-tile-note">
+            <div class="tile-head"><span>FIELD NOTE</span><span class="tile-dot"></span></div>
+            <p>Stay curious.<br /><em>Keep shipping.</em></p>
+            <span class="note-signature">T / 2026</span>
+          </div>
         </div>
       </section>
 
+      <section class="home-footer-line" aria-label="Site signature"><span>TEND / FIELD INTERFACE</span><span>MADE FOR THE NEXT ITERATION</span></section>
     </main>
 
-    <footer class="site-footer"><span>Tend / orbital workspace</span><span>AI Agent + Projects / 2026</span></footer>
+    <footer class="site-footer"><span>Tend / personal system</span><span>AI Agent + Projects</span></footer>
   </body>
 </html>

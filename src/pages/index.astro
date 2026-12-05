@@ -1,73 +1,243 @@
 ---
+import { getCollection } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
-import ModuleHeader from '../components/ModuleHeader.astro';
 import { SITE_TITLE } from '../consts';
-import '../styles/site.css';
+import '../styles/home.css';
+
+const [agents, projects] = await Promise.all([getCollection('aiAgent'), getCollection('projects')]);
+const entries = [
+  ...agents.map(({ id, data }) => ({ ...data, category: 'AI Agent', href: `/ai-agent/${id}/` })),
+  ...projects.map(({ id, data }) => ({ ...data, category: 'Projects', href: `/projects/${id}/` })),
+].sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());
+
+const featured = entries.find((entry) => entry.featured && entry.category === 'AI Agent')
+  ?? entries.find((entry) => entry.featured)
+  ?? entries[0];
+const entriesByYear = new Map<string, typeof entries>();
+for (const entry of entries) {
+  const year = entry.pubDate.toISOString().slice(0, 4);
+  const group = entriesByYear.get(year) ?? [];
+  group.push(entry);
+  entriesByYear.set(year, group);
+}
+const shortDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={SITE_TITLE} description="A living workspace for agents, experiments and things in motion." />
+    <BaseHead
+      title={SITE_TITLE}
+      description="A personal blog about AI agents and projects."
+      icon="/images/clear-blog/mark.svg"
+    />
   </head>
-  <body class="site-page home-page">
-    <ModuleHeader />
+  <body class="clear-home" id="top">
+    <header>
+      <div class="nav wrap">
+        <a class="brand" href="#top">
+          <img src="/images/clear-blog/mark.svg" width="38" height="38" alt="" />
+          <span>Tend<span class="brand-dot">.</span><small>Personal Blog</small></span>
+        </a>
+        <nav aria-label="Main navigation">
+          <button class="nav-btn active" type="button" data-view="home" aria-current="page">Home</button>
+          <button class="nav-btn" type="button" data-view="articles">Articles</button>
+          <button class="nav-btn" type="button" data-view="archive">Archive</button>
+          <button class="nav-btn" type="button" data-view="about">About</button>
+        </nav>
+        <button class="search-toggle" id="search-toggle" type="button" aria-label="Search articles" aria-controls="search-box" aria-expanded="false" aria-keyshortcuts="/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5" /><path d="m16 16 4 4" /></svg>
+          <span>Search</span><kbd aria-hidden="true">/</kbd>
+        </button>
+      </div>
+    </header>
 
-    <main class="home-shell">
-      <section class="home-hero" aria-labelledby="home-title">
-        <div class="hero-copy">
-          <div class="hero-index"><span class="signal-mark"></span><span>PERSONAL SYSTEM / 01</span><span class="hero-index-date">2026—NOW</span></div>
-          <p class="hero-kicker">TEND / FIELD INTERFACE</p>
-          <h1 id="home-title">Ideas<br /><span>in motion.</span></h1>
-          <p class="hero-note">A quiet place for active experiments and useful things taking shape.</p>
-          <a class="hero-link" href="#modules"><span>Explore the field</span><b aria-hidden="true">↘</b></a>
+    <main class="wrap">
+      <section class="hero" id="hero" aria-labelledby="home-title">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> Learning in public</div>
+          <h1 id="home-title">Notes on AI<span>.</span><br />Projects in progress<span>.</span></h1>
+          <p>On AI agents, experiments, and building things.</p>
+          <a class="text-link" href="#articles">Browse articles <span aria-hidden="true">↗</span></a>
         </div>
-
-        <div class="hero-atmosphere" aria-label="Ambient field visualization">
-          <div class="atmosphere-grid" aria-hidden="true"></div>
-          <div class="atmosphere-glow atmosphere-glow-blue" aria-hidden="true"></div>
-          <div class="atmosphere-glow atmosphere-glow-lilac" aria-hidden="true"></div>
-          <div class="atmosphere-orb" aria-hidden="true"><span></span><i></i></div>
-          <div class="atmosphere-caption"><span>LIVE FIELD</span><strong>02</strong></div>
-          <div class="atmosphere-note atmosphere-note-top">SIGNAL / 04.21</div>
-          <div class="atmosphere-note atmosphere-note-bottom">SOFT / FOCUSED</div>
-          <div class="atmosphere-cross atmosphere-cross-one" aria-hidden="true"></div>
-          <div class="atmosphere-cross atmosphere-cross-two" aria-hidden="true"></div>
+        <div class="hero-art">
+          <img src="/images/clear-blog/hero.svg" width="480" height="230" alt="A winding trail through green hills" />
         </div>
       </section>
 
-      <section class="home-strip" aria-label="Workspace status">
-        <span>OPEN STUDIO</span><span class="strip-line"></span><span>02 ACTIVE SPACES</span><span class="strip-line"></span><span class="strip-live"><i></i> ONLINE</span>
-      </section>
-
-      <section class="home-modules" id="modules" aria-labelledby="modules-title">
-        <div class="section-heading">
-          <div><p class="section-overline">INDEX / 02</p><h2 id="modules-title">The workspace</h2></div>
-          <span class="section-side-note">Small systems.<br />Long arcs.</span>
-        </div>
-
-        <div class="module-bento">
-          <a class="module-tile module-tile-agent" href="/ai-agent/">
-            <div class="tile-head"><span>01 / AI AGENT</span><b aria-hidden="true">↗</b></div>
-            <div class="tile-art tile-art-signal" aria-hidden="true"><span class="signal-wave signal-wave-one"></span><span class="signal-wave signal-wave-two"></span><span class="signal-core"></span><span class="signal-pulse"></span></div>
-            <div class="tile-bottom"><h3>Agent lab</h3><span>OPEN SPACE</span></div>
+      {featured && (
+        <section class="featured" id="featured" aria-labelledby="featured-title">
+          <div class="section-label">
+            <span id="featured-title">Featured</span><span class="line"></span>
+          </div>
+          <a class="feature-content" href={featured.href}>
+            <img src="/images/clear-blog/agent.svg" width="440" height="260" alt="" />
+            <div class="feature-copy">
+              <div class="meta">
+                <span class="tag">{featured.category}</span>
+                <time datetime={featured.pubDate.toISOString().slice(0, 10)}>{shortDate.format(featured.pubDate)}</time>
+              </div>
+              <h2 lang="zh-CN">{featured.title}</h2>
+              <p lang="zh-CN">{featured.description}</p>
+              <span class="text-link">Read article <span aria-hidden="true">↗</span></span>
+            </div>
           </a>
-          <a class="module-tile module-tile-projects" href="/projects/">
-            <div class="tile-head"><span>02 / PROJECTS</span><b aria-hidden="true">↗</b></div>
-            <div class="tile-art tile-art-shape" aria-hidden="true"><span class="shape-ring shape-ring-one"></span><span class="shape-ring shape-ring-two"></span><span class="shape-sun"></span><span class="shape-thread"></span></div>
-            <div class="tile-bottom"><h3>Build log</h3><span>OPEN SPACE</span></div>
-          </a>
-          <div class="module-tile module-tile-note">
-            <div class="tile-head"><span>FIELD NOTE</span><span class="tile-dot"></span></div>
-            <p>Stay curious.<br /><em>Keep shipping.</em></p>
-            <span class="note-signature">T / 2026</span>
+        </section>
+      )}
+
+      <section class="articles" id="articles" aria-labelledby="section-title">
+        <div class="section-head">
+          <h2 id="section-title">Recent posts</h2>
+          <div class="filters" role="group" aria-label="Article categories">
+            <button class="filter active" type="button" data-category="all" aria-pressed="true">All</button>
+            <button class="filter" type="button" data-category="AI Agent" aria-pressed="false">AI Agent</button>
+            <button class="filter" type="button" data-category="Projects" aria-pressed="false">Projects</button>
           </div>
         </div>
+        <div class="search-box" id="search-box" hidden>
+          <input id="search-input" type="search" placeholder="Search articles…" aria-label="Search articles" />
+          <button id="close-search" type="button">Close</button>
+        </div>
+        {Array.from(entriesByYear, ([year, group]) => (
+          <div data-article-group>
+            <p class="year" hidden>{year}</p>
+            {group.map((entry) => {
+              const date = entry.pubDate.toISOString().slice(0, 10);
+              return (
+                <a class="article-row" href={entry.href} data-article-category={entry.category}>
+                  <time class="article-date" datetime={date}>
+                    {date.slice(5).replace('-', '.')}<small>{year}</small>
+                  </time>
+                  <div>
+                    <div class="meta"><span class="tag">{entry.category}</span></div>
+                    <h3 lang="zh-CN">{entry.title}</h3>
+                    <p lang="zh-CN">{entry.description}</p>
+                  </div>
+                  <span class="arrow" aria-hidden="true">↗</span>
+                </a>
+              );
+            })}
+          </div>
+        ))}
+        <p class="empty" id="empty" role="status" hidden={entries.length > 0}>No articles found.</p>
       </section>
 
-      <section class="home-footer-line" aria-label="Site signature"><span>TEND / FIELD INTERFACE</span><span>MADE FOR THE NEXT ITERATION</span></section>
+      <section class="about" id="about" aria-labelledby="about-title" hidden>
+        <h2 id="about-title">About Tend</h2>
+        <p>A personal blog about AI agents and projects.</p>
+      </section>
     </main>
 
-    <footer class="site-footer"><span>Tend / personal system</span><span>AI Agent + Projects</span></footer>
+    <footer class="wrap">
+      <a class="footer-brand" href="#top">Tend.</a>
+      <div class="footer-modules"><a href="/ai-agent/">AI Agent</a><a href="/projects/">Projects</a></div>
+      <a href="#top">Back to top ↑</a>
+    </footer>
   </body>
 </html>
+
+<script>
+  const hero = document.querySelector<HTMLElement>('#hero')!;
+  const featured = document.querySelector<HTMLElement>('#featured');
+  const articles = document.querySelector<HTMLElement>('#articles')!;
+  const about = document.querySelector<HTMLElement>('#about')!;
+  const title = document.querySelector<HTMLElement>('#section-title')!;
+  const empty = document.querySelector<HTMLElement>('#empty')!;
+  const searchToggle = document.querySelector<HTMLButtonElement>('#search-toggle')!;
+  const searchBox = document.querySelector<HTMLElement>('#search-box')!;
+  const searchInput = document.querySelector<HTMLInputElement>('#search-input')!;
+  const views = document.querySelectorAll<HTMLButtonElement>('[data-view]');
+  const filters = document.querySelectorAll<HTMLButtonElement>('[data-category]');
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-article-group]'), (group) => ({
+    heading: group.querySelector<HTMLElement>('.year')!,
+    entries: Array.from(group.querySelectorAll<HTMLElement>('[data-article-category]'), (element) => ({
+      element,
+      category: element.dataset.articleCategory,
+      text: Array.from(element.querySelectorAll('.tag, h3, p'), (part) => part.textContent)
+        .join(' ')
+        .toLowerCase(),
+    })),
+  }));
+
+  const titles = { home: 'Recent posts', articles: 'All articles', archive: 'Archive' };
+  let view = 'home';
+  let category = 'all';
+
+  function updateList() {
+    const query = searchInput.value.trim().toLowerCase();
+    let hasResults = false;
+    for (const { heading, entries } of groups) {
+      let hasVisibleEntries = false;
+      for (const { element, category: entryCategory, text } of entries) {
+        const visible = (category === 'all' || category === entryCategory) && text.includes(query);
+        element.hidden = !visible;
+        hasVisibleEntries ||= visible;
+      }
+      heading.hidden = view !== 'archive' || !hasVisibleEntries;
+      hasResults ||= hasVisibleEntries;
+    }
+    empty.hidden = hasResults;
+    for (const filter of filters) {
+      const active = filter.dataset.category === category;
+      filter.classList.toggle('active', active);
+      filter.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  function closeSearch() {
+    searchBox.hidden = true;
+    searchInput.value = '';
+    searchToggle.setAttribute('aria-expanded', 'false');
+  }
+
+  function setView(nextView: keyof typeof titles | 'about') {
+    view = nextView;
+    category = 'all';
+    closeSearch();
+    hero.hidden = view !== 'home';
+    if (featured) featured.hidden = view !== 'home';
+    articles.hidden = nextView === 'about';
+    about.hidden = nextView !== 'about';
+    if (nextView !== 'about') title.textContent = titles[nextView];
+    for (const button of views) {
+      const active = button.dataset.view === view;
+      button.classList.toggle('active', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    updateList();
+  }
+
+  function openSearch() {
+    if (view === 'about') setView('articles');
+    searchBox.hidden = false;
+    searchToggle.setAttribute('aria-expanded', 'true');
+    articles.scrollIntoView({ block: 'start' });
+    searchInput.focus({ preventScroll: true });
+  }
+
+  for (const button of views) {
+    button.addEventListener('click', () => setView(button.dataset.view as keyof typeof titles | 'about'));
+  }
+  for (const filter of filters) {
+    filter.addEventListener('click', () => {
+      category = filter.dataset.category ?? 'all';
+      updateList();
+    });
+  }
+
+  document.querySelector('.brand')?.addEventListener('click', () => setView('home'));
+  searchToggle.addEventListener('click', openSearch);
+  searchInput.addEventListener('input', updateList);
+  document.querySelector('#close-search')?.addEventListener('click', () => {
+    closeSearch();
+    updateList();
+    searchToggle.focus();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (document.activeElement?.closest('input, textarea, select, [contenteditable]')) return;
+    event.preventDefault();
+    openSearch();
+  });
+</script>

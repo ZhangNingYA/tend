@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-const files = ['framework.test.ts', 'review.ts', 'streaming.ts', 'agent.ts', 'approval.ts', 'memory.ts', 'context.ts', 'retrieval.ts', 'workflow.ts'];
+import { lessons } from './lesson-files.mjs';
+const files = Object.values(lessons).flat();
 for (const file of files) {
   const result = spawnSync(process.execPath, ['src/' + file], {
     cwd: new URL('.', import.meta.url), stdio: 'inherit',

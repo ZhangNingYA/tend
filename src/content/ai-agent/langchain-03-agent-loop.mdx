@@ -7,6 +7,8 @@ status: 'published'
 tags: ['LangChain', 'ReAct', 'Tool Calling']
 ---
 
+import CourseCode from "../../components/CourseCode.astro";
+
 import CourseAgentLoop from "../../components/CourseAgentLoop.astro";
 
 [课程总纲与本篇指令](/ai-agent/langchain-course/#03-agent-核心机制)
@@ -16,6 +18,8 @@ import CourseAgentLoop from "../../components/CourseAgentLoop.astro";
 学习助手收到「根据我的数据库笔记出题」。一个普通函数就可以先查笔记，再把正文交给模型生成复习卡片。这条固定流程已经解决了模型看不到私人资料的问题。先记住这条基线：有外部数据，不代表必须使用 Agent。
 
 新问题发生在查询结果回来以后。用户说「新增记录为什么慢」，标题检索拿着完整词组去查，返回 `[]`。我们需要根据这个观察换成「数据库」或「索引」再试。以后还可能需要换工具，而不只是换关键词。
+
+这里把 Agent 理解为一个由模型参与决定下一步的循环：提出动作、取得结果、再作决定；Tool（工具）是应用实际执行的函数。
 
 此时选择有两种：应用把所有回退规则写进分支；或者让模型看到工具结果，再决定下一步。前者适合可枚举的流程，后者更灵活，但会带来更多调用、错误选择和循环终止问题。
 
@@ -47,9 +51,11 @@ import CourseAgentLoop from "../../components/CourseAgentLoop.astro";
 
 <CourseAgentLoop />
 
-调用 ID `call_1` 连接两端：助手消息中的工具请求，以及 `ToolMessage` 的 `tool_call_id`。一次提出两个查询时，单靠返回顺序不够表达对应关系，这个 ID 就有了作用。
+ID 就是区分一次调用的编号。调用 ID `call_1` 连接两端：助手消息中的工具请求，以及 `ToolMessage` 的 `tool_call_id`。一次提出两个查询时，单靠返回顺序不够表达对应关系，这个 ID 就有了作用。
 
 如果手写最小循环，核心职责大致如下。这里是伪代码，只说明控制流；真实实现还需验证工具名、异常、预算和多个调用：
+
+<CourseCode kind="预期输出 / 流程示意">
 
 ```text
 把工具定义提供给模型
@@ -62,11 +68,15 @@ import CourseAgentLoop from "../../components/CourseAgentLoop.astro";
     追加 ToolMessage(结果, 原调用ID)
 ```
 
+</CourseCode>
+
 注意最后一行之后没有结束，而是回到模型调用。因为模型需要读到新证据，才能判断是否足够、是否换关键词，或生成最终回答。`createAgent` 封装的正是这类循环及其运行时接线。[当前 Agents 文档](https://docs.langchain.com/oss/javascript/langchain/agents)
 
 ## 实验：一次命中，与查空后重试
 
-在[实验源码](/downloads/langchain-lessons.zip)中执行 `node src/agent.ts`。这次离线测试运行真实 `createAgent` 和工具函数；只有模型的选择是预设的。先预测两条路径各需要几次模型调用。
+在[实验源码](/downloads/langchain-lessons.zip?v=3)中执行 `node src/agent.ts`。这次离线测试运行真实 `createAgent` 和工具函数；只有模型的选择是预设的。`FakeToolCallingModel` 是“按脚本返回工具请求的测试模型”，不需要密钥。完整文件分三段读：先看 `findNotes` 实际查什么，再看 `createAgent` 接上什么，最后看 `agent.invoke` 如何开始运行。先预测两条路径各需要几次模型调用。
+
+<CourseCode kind="完整文件 · 离线实验" filename="agent.ts" focus="findNotes 实际读数据；createAgent 接上工具；invoke 开始循环。" collapsed>
 
 ```ts agent.ts
 import assert from "node:assert/strict";
@@ -117,6 +127,8 @@ if (process.argv.includes("--live")) {
   }
 }
 ```
+
+</CourseCode>
 
 实际结果如下。最后一次模型调用没有发起新工具请求，正常路径结束。
 

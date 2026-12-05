@@ -3,10 +3,13 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18.0" },
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node run-tests.mjs"
+    "test": "node run-tests.mjs",
+    "lesson": "node run-lesson.mjs"
   },
   "dependencies": {
     "langchain": "1.6.10",
@@ -16,5 +19,8 @@
     "@langchain/textsplitters": "1.0.2",
     "zod": "4.6.7"
   },
-  "devDependencies": { "typescript": "5.9.3", "@types/node": "22.20.7" }
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.20.7"
+  }
 }

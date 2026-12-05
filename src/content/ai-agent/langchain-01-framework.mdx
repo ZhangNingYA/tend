@@ -7,11 +7,15 @@ status: 'published'
 tags: ['LangChain', '技术演进', '框架设计']
 ---
 
+import CourseCode from "../../components/CourseCode.astro";
+
 [课程总纲与本篇指令](/ai-agent/langchain-course/#01-框架设计思想)
 
 ## 一次调用已经能回答，为什么还会出现框架
 
-先设想一个最小学习助手：把「索引加速查询，也增加写入成本」发给模型，请它出一道复习题，再把回答显示出来。一个供应商 SDK 加一个函数就能交付第一版。此时引入框架不会让题目自动更好，也不会让调用天然更便宜。
+先设想一个最小学习助手：把「索引加速查询，也增加写入成本」发给模型，请它出一道复习题，再把回答显示出来。SDK 是供应商提供的调用工具包，API 是你的程序与服务交互的接口。用 SDK 发一次请求，再用一个函数处理结果，就能交付第一版。此时引入框架不会让题目自动更好，也不会让调用天然更便宜。
+
+本课只借用一个数据库事实：索引是帮助查找记录的辅助结构，新增记录时也要维护它。你不必先学数据库，先把这句话当作一条要交给助手的笔记即可。
 
 现在只改一句需求：「根据**我昨天写的笔记**出题。」模型回答了教科书知识，却漏掉笔记中的例外。先停一下：这是模型能力不够，还是笔记根本没有到达模型？如果请求里没有那份笔记，换框架也无法凭空补上。
 
@@ -38,13 +42,17 @@ LangChain 团队在 2023 年 4 月的回顾中给出了首版 Python 包的发�
 | 供应商超时 | 每个入口决定如何处理 | 错误仍须传出，由调用方处理 |
 | 新模型不支持某能力 | 业务直接失败 | 仍需能力检查；统一接口不会补齐能力 |
 
-因此这次选择很小：业务函数只要文本，让各个适配器负责读供应商的格式。先不加入 Agent，也不设计一个无所不包的抽象。
+本例的适配器接收业务请求，内部调用或读取供应商响应，再返回业务约定的文本。因此这次选择很小：业务函数只要文本，让各个适配器负责读供应商的格式。先不加入 Agent，也不设计一个无所不包的抽象。
 
 ## 把变化关进适配器
 
 预测下面三个结果：旧页面收到 B 会怎样；新入口换到 B 是否还要改；适配器抛超时会不会被框架式包装自动解决。
 
-[下载实验源码](/downloads/langchain-lessons.zip)，进入 `langchain-lessons`，执行 `npm ci`，再运行 `node src/framework.test.ts`。使用 Node.js 22.18 或更新版本。响应是固定夹具，不发网络请求。
+[下载实验源码](/downloads/langchain-lessons.zip?v=3)，进入 `langchain-lessons`，执行 `npm ci`，再运行 `node src/framework.test.ts`。使用 Node.js 22.18 或更新版本。响应是事先写好的固定样本，不发网络请求。
+
+第一次看到 `assert`，可以把它读成“检查是不是这样”。`equal` 检查值相等，`throws` 检查同步操作是否按预期报错，`rejects` 检查异步操作是否按预期失败。遇到预期中的错误，测试仍会通过；出现未捕获的 `AssertionError` 才需要排查。[第一次运行和错误对照](/ai-agent/langchain-start/)
+
+<CourseCode kind="完整文件 · 离线实验" filename="framework.test.ts" focus="oldPage 复现失败；adapterA / adapterB 转换格式；reviewWithA 再接收笔记。">
 
 ```ts framework.test.ts
 import assert from "node:assert/strict";
@@ -71,31 +79,45 @@ const adapterB: StudyModel = async () => responseB.content.map((part) => part.te
 function makeReview(model: StudyModel) {
   return (text: string) => model({ instruction: "给出一个五分钟复习动作", note: text });
 }
-assert.equal(await makeReview(adapterA)(note), "比较索引的读写代价");
-assert.equal(await makeReview(adapterB)(note), "解释新增记录为什么更慢");
+const reviewWithA = makeReview(adapterA);
+const reviewWithB = makeReview(adapterB);
+assert.equal(await reviewWithA(note), "比较索引的读写代价");
+assert.equal(await reviewWithB(note), "解释新增记录为什么更慢");
 await assert.rejects(makeReview(async () => { throw new Error("timeout"); })(note), /timeout/);
 
 console.log("old parser: rejected B; adapters: A/B passed; timeout: propagated");
 ```
 
+</CourseCode>
+
 输出是 `old parser: rejected B; adapters: A/B passed; timeout: propagated`。第一次失败来自业务代码依赖了 A 的字段；改造后 `makeReview` 不再知道响应长什么样。超时仍会传给上层，提醒我们抽象减少了协议耦合，并没有消灭失败。
+
+`Promise<string>` 表示“稍后得到一段文本”，`async` 函数返回这样的异步结果，`await` 等它完成。现在把调用拆成两步：`const reviewWithA = makeReview(adapterA)` 先选定适配器，`await reviewWithA(note)` 再传入笔记。后面看到 `makeReview(adapterA)(note)`，就是把这两步写在了一行里。
+
+代码里的 `raw as typeof responseA` 只是告诉 TypeScript“暂时按 A 的形状理解”，不会在运行时验证输入；所以 B 仍会失败。第 02 篇才加入真正的运行时数据检查。
 
 注意两家适配器返回的答案不同。测试检查的是入口契约稳定，不是模型质量相同。如果要选出更好的模型，需要同一组问题和质量标准，这会在第 08 篇展开。
 
 适配器还有一个更有用的组合方式。下面是局部片段，沿用上面的 `makeReview` 与 `StudyModel`，让读笔记与调模型分别可替换：
+
+<CourseCode kind="局部片段 · 需上下文">
 
 ```ts
 const fromNotebook = (readNote: (id: string) => Promise<string>, model: StudyModel) =>
   async (id: string) => makeReview(model)(await readNote(id));
 ```
 
-如果只是把 Prompt 写得更长，缺失的私人笔记依然不会自动出现。这个组合入口明确规定先读取资料，再交给模型；更换笔记存储只需换 `readNote`，更换供应商只需换 `model`。到这里，组件可组合才真正落到了数据流上。
+</CourseCode>
+
+Prompt 指发给模型的任务说明与资料。如果只是把 Prompt 写得更长，缺失的私人笔记依然不会自动出现。这个组合入口明确规定先读取资料，再交给模型；更换笔记存储只需换 `readNote`，更换供应商只需换 `model`。到这里，组件可组合才真正落到了数据流上。
 
 ## LangChain 把这个边界推进到消息
 
 自定义的 `StudyModel` 只够处理一条指令和一段笔记。接下来出现多轮对话、工具请求和流式片段，单个字符串就表达不全了。今天的 LangChain 模型层使用消息作为输入，`invoke` 返回 `AIMessage`，集成包负责连接具体供应商。[现行 JS/TS 模型接口](https://docs.langchain.com/oss/javascript/langchain/models)
 
 下面文件只导出函数；执行返回的函数时会调用传入的模型，是否联网取决于该模型实现。调用方负责配置模型：
+
+<CourseCode kind="导出函数 · 供调用方导入" filename="model-boundary.ts" focus="只导出 makeLangChainReview；调用返回函数才执行 invoke。" collapsed>
 
 ```ts model-boundary.ts
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
@@ -111,7 +133,9 @@ export function makeLangChainReview(model: BaseChatModel) {
 }
 ```
 
-原来 `instruction` 对应系统消息，`note` 对应用户消息；适配器原来负责的返回格式处理交给模型集成，应用从返回消息读取文本。消息还可以包含工具调用等信息，所以这里只提取文本是本篇业务的选择，不是说返回对象只包含文本。
+</CourseCode>
+
+原来 `instruction` 对应系统消息，`note` 对应用户消息；适配器原来负责的返回格式处理交给模型集成，应用从返回消息读取文本。这里的 `invoke` 可以先读作“执行一次调用”，`AIMessage` 则是装着助手返回内容的消息对象。消息还可以包含工具调用等信息，所以这里只提取文本是本篇业务的选择，不是说返回对象只包含文本。
 
 <figure>
   <img src="/images/langchain-course/framework.png" width="1260" height="486" loading="lazy" alt="同一复习入口把消息交给聊天模型接口，供应商适配器将返回值转成 AIMessage" />

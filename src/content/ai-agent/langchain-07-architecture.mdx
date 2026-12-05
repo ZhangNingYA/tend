@@ -7,6 +7,8 @@ status: 'published'
 tags: ['LangChain', 'LangGraph', 'MCP']
 ---
 
+import CourseCode from "../../components/CourseCode.astro";
+
 [课程总纲与本篇指令](/ai-agent/langchain-course/#07-进阶-agent-架构)
 
 ## 「记得核查」为什么还不等于必定核查
@@ -27,6 +29,8 @@ tags: ['LangChain', 'LangGraph', 'MCP']
 
 ## 先定义状态，再讨论节点名字
 
+节点是“一步要执行的函数”，边是“下一步去哪”，状态是这些步骤共用的数据对象。`Annotation.Root` 在本例中声明这个状态对象有哪些字段。
+
 一次请求从 `query` 开始。检索节点写入 `evidence`，起草节点读取它并写 `draft`，核查节点写最终 `answer`。节点返回的是状态更新；不需要每一步重复制造所有字段。
 
 | 执行到这里 | 新增或改变的字段 | 示例值 |
@@ -46,6 +50,8 @@ tags: ['LangChain', 'LangGraph', 'MCP']
 ## 三条路径，不靠“看起来没问题”验收
 
 运行 `node src/workflow.ts`。先预测命中、未命中和伪造来源三种输入，分别经过哪些节点。这里的起草函数是固定替身，目的在于让控制路径可重复。
+
+<CourseCode kind="完整文件 · 离线实验" filename="workflow.ts" focus="addNode 定义步骤，addConditionalEdges 选分支，末尾检查实际 path。" collapsed>
 
 ```ts workflow.ts
 import assert from "node:assert/strict";
@@ -87,17 +93,23 @@ assert.match(bad.answer, /未通过/);
 for (const [name, result] of Object.entries({ hit, miss, bad })) console.log(name, result.path, result.answer);
 ```
 
-结果分别是 `retrieve → draft_plan → verify`、`retrieve → clarify`、以及经过 verify 后返回引用错误。`path` 使用追加 reducer，因为各节点只返回自己的路径片段；普通字段则保存节点产生的新值。
+</CourseCode>
+
+结果分别是 `retrieve → draft_plan → verify`、`retrieve → clarify`、以及经过 verify 后返回引用错误。`reducer` 是合并新旧值的规则。`path` 使用追加规则，例如旧值 `["retrieve"]` 加上新值 `["draft_plan"]` 变成两个元素的路径，因为各节点只返回自己的路径片段；普通字段则保存节点产生的新值。
 
 这个核查只检查 ID 存在，不能识别“来源是真的、结论却说反了”。如果业务要求内容蕴含检查，还需加入规则、人工判断或经过评估的核查模型。图能保证检查被执行，不能让一个过弱的检查自动变强。[当前工作流 API](https://docs.langchain.com/oss/javascript/langgraph/workflows-agents)
 
 ## 下一种压力：所有任务共用一份上下文
+
+<p class="course-reading">第二遍拓展。三条工作流路径能预测正确后，再研究专家分工和 MCP。</p>
 
 检索专家需要读证据，排程专家需要看时间约束。如果把所有资料和工具都给同一个模型，可能增加上下文噪声。**2024 年 1 月 23 日，LangChain 团队介绍多 Agent 工作流模式**，讨论分别配置提示、模型和工具的分工方式。[多 Agent 工作流说明](https://www.langchain.com/blog/langgraph-multi-agent-workflows)
 
 可选方案之一，是把资料专家包装成工具。协调者传一个 `question`，应用把当前用户允许访问的 `notes` 放进专家上下文，专家只返回 `summary` 与 `sources`。它无需收到全部对话，也没有写入能力。
 
 下面是局部接线，可从下载项目导入。调用方提供已配置的模型与已授权笔记，然后调用返回 Agent 的 `invoke`。每个专家最多三次模型调用，协调者也有自己的预算；二者是独立上限，不能相加前就宣称整条任务最多三次。
+
+<CourseCode kind="导出函数 · 供调用方导入" filename="specialist.ts" focus="researchTool 包装专家，coordinator 接入该工具；由调用方传模型与授权笔记。" collapsed>
 
 ```ts specialist.ts
 import { createAgent, tool, toolStrategy, modelCallLimitMiddleware } from "langchain";
@@ -154,6 +166,8 @@ export function coordinator(
   });
 }
 ```
+
+</CourseCode>
 
 这里来源范围被校验，内容仍需要后续核查。调用专家会增加请求成本和失败节点。只有在评估中看到上下文隔离、专业工具或独立模型带来收益时，才值得保留这层分工；“多一个 Agent”本身不是质量指标。[当前 Multi-agent 文档](https://docs.langchain.com/oss/javascript/langchain/multi-agent)
 

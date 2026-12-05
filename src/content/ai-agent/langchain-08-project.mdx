@@ -7,6 +7,8 @@ status: 'published'
 tags: ['LangChain', 'LangSmith', '项目实战']
 ---
 
+import CourseCode from "../../components/CourseCode.astro";
+
 import CourseTraceDemo from "../../components/CourseTraceDemo.astro";
 
 [课程总纲与本篇指令](/ai-agent/langchain-course/#08-完整项目实战) · [下载项目源码](/downloads/langchain-study.zip?v=2)
@@ -15,7 +17,7 @@ import CourseTraceDemo from "../../components/CourseTraceDemo.astro";
 
 学习助手终于能查笔记、读分钟偏好并生成计划。我们问一次“索引为什么拖慢写入”，回答流畅、引用存在、卡片也能显示。第二次却说“索引从不增加写入成本”。用户看到的是一句错误答案，开发者需要回答更多问题：查询错了、资料不够，还是模型把证据说反了？
 
-只打印最终字符串，三种故障看起来一样。继续改提示词也许碰巧改善这一次，却不知道有没有破坏其他问题。到这里，缺少的已经不是又一个 Agent，而是一条**观察失败、固定案例、比较改动**的工作流程。
+只打印最终字符串，三种故障看起来一样。继续改提示词也许碰巧改善这一次，却不知道有没有破坏其他问题。Trace 是一次运行的逐步记录；数据集是一组固定问题和预期行为；回归指修改后原本正确的案例反而失败。到这里，缺少的已经不是又一个 Agent，而是一条**观察失败、固定案例、比较改动**的工作流程。
 
 ## 2023 年：LangSmith 从原型与交付之间的缺口出现
 
@@ -45,21 +47,33 @@ import CourseTraceDemo from "../../components/CourseTraceDemo.astro";
 
 解压[源码包](/downloads/langchain-study.zip?v=2)，进入 `langchain-study`。Node.js 22.18 或更新版本可执行：
 
+<CourseCode kind="终端命令">
+
 ```sh
 npm ci
 npm run check
 npm test
 ```
 
+</CourseCode>
+
 这会执行严格类型检查与十二项离线验收，不调用外部模型，也不上传追踪。依赖锁定为 `langchain 1.6.10`、`@langchain/core 1.5.2`、`@langchain/langgraph 1.7.7`、`@langchain/openai 1.8.6`、`langsmith 0.14.5`、`zod 4.6.7`。本次验证环境是 Node.js 24.18.0。
 
-复制 `.env.example` 为 `.env`，填写 `OPENAI_API_KEY` 与支持工具调用的 `OPENAI_MODEL`。Windows PowerShell 使用 `Copy-Item .env.example .env`，Bash 使用 `cp .env.example .env`。然后运行：
+<p class="course-reading">下面开始联网拓展。先看到十二项 PASS 并完成诊断面板，就已完成本篇的离线主线。</p>
+
+`.env` 是存放本机配置的文本文件，不会随着下载包附带真实凭证。复制 `.env.example` 为 `.env`，填写 `OPENAI_API_KEY` 与支持工具调用的 `OPENAI_MODEL`。Windows PowerShell 使用 `Copy-Item .env.example .env`，Bash 使用 `cp .env.example .env`。然后运行：
+
+<CourseCode kind="终端命令">
 
 ```sh
 npm run chat
 ```
 
+</CourseCode>
+
 终端中可以依次输入：
+
+<CourseCode kind="终端交互输入 · 启动 chat 后逐行输入">
 
 ```text
 建索引后新增记录为何变慢？
@@ -68,7 +82,11 @@ npm run chat
 /quit
 ```
 
+</CourseCode>
+
 设置命令直接验证整数范围并更新 Store，下一次预览读取 20。重启后回到演示默认 15；这是内存存储的明确边界。单次调用也可以用 `npm start -- "索引为什么拖慢写入？"`。上述真实模型路径需要自己的凭证，本次未执行联网模型请求。
+
+<CourseCode kind="项目目录 · 用于定位文件">
 
 ```text
 src/
@@ -82,6 +100,8 @@ src/
   evaluate.ts   运行实验与规则评分
 ```
 
+</CourseCode>
+
 ## 一次请求经过哪五步
 
 <figure>
@@ -91,6 +111,8 @@ src/
 
 **第一步，固定可信身份。** 本地示例使用演示用户 `learner-1`。接入网站后应从认证会话得到身份；工具参数不允许模型填写所有者。接下来取出该用户的设置：
 
+<CourseCode kind="局部片段 · 需上下文">
+
 ```ts
 const question = z.string().trim().min(1).max(2000).parse(options.question);
   const userId = z.string().min(1).parse(options.trustedUserId);
@@ -98,11 +120,15 @@ const question = z.string().trim().min(1).max(2000).parse(options.question);
   const minutes = z.number().int().min(1).max(30).parse(preference?.value.minutes ?? 5);
 ```
 
+</CourseCode>
+
 **第二步，读取当前偏好。** 假设 Store 返回 `{ minutes: 20 }`，本次预算就成为 20。Store 只是数据容器，是否被注入请求、是否在结果上校验，都由应用决定。
 
 **第三步，在用户范围内检索。** `retrieve_notes` 先按 owner 过滤，再计算相似度，返回 `{ source: "db-1", text: "…" }`。`evidence` 是本次请求独立的 Map，避免把其他运行已经取回的来源混进来。完整工具实现放在下载包的 `assistant.ts`，与第 06 篇采用相同的三维教学编码；它仍不是真实语义检索。
 
 **第四步，生成候选计划。** Agent 运行后得到结构化对象。下面沿用完整文件中的局部变量；片段用于定位职责，不能单独复制运行：
+
+<CourseCode kind="局部片段 · 需上下文">
 
 ```ts
 const agent = createAgent({
@@ -117,9 +143,13 @@ const agent = createAgent({
   });
 ```
 
+</CourseCode>
+
 `handleError: false` 让结构解析失败交给调用方处理。三次模型预算限制 Agent 循环；真实模型配置同时关闭供应商自动重试，并设置请求超时，这样两个层次不会被混为一个次数限制。
 
 **第五步，校验后才交付。** 假设模型返回 `minutes: 30`、`citations: ["db-1"]`，引用虽然存在，仍违反本次 20 分钟设置。`Plan.parse` 只能检查 0–30 的通用范围，必须再核对业务状态：
+
+<CourseCode kind="局部片段 · 需上下文">
 
 ```ts
 const plan = Plan.parse(result.structuredResponse);
@@ -133,6 +163,8 @@ const plan = Plan.parse(result.structuredResponse);
   }
 ```
 
+</CourseCode>
+
 这条路径的可观察结果应是“本次请求报错，没有有效预览”，而不是把 30 悄悄改成20，让一个失败看起来成功。无证据时应返回 `needs_context`，分钟为0且无引用。
 
 ## 发生错误后，先观察再修改
@@ -143,7 +175,11 @@ const plan = Plan.parse(result.structuredResponse);
 
 第三种尤其容易漏掉：证据写着“维护索引增加写入成本”，回答却说相反的话。两者的来源 ID 一样，`citations_match` 会通过。继续调整检索阈值不会修复这个生成错误。
 
+<p class="course-reading">准备好真实账户后再做：这一部分会把运行记录发送到 LangSmith。</p>
+
 现在配置真实追踪。先在 LangSmith 中[创建 Agent](https://docs.langchain.com/langsmith/create-an-agent)，再设置：
+
+<CourseCode kind="配置示例 · 需填写自己的值">
 
 ```dotenv
 LANGSMITH_TRACING=true
@@ -151,6 +187,8 @@ LANGSMITH_API_KEY=your-key
 LANGSMITH_AGENT_ID=your-agent-id
 LANGSMITH_AGENT_ENVIRONMENT=local
 ```
+
+</CourseCode>
 
 多工作区或非默认区域账户还需对应的 workspace / endpoint，按[官方追踪配置](https://docs.langchain.com/langsmith/trace-with-langchain)填写。用演示笔记运行一次 `npm start`，在指定环境找到 `study-preview`，检查模型输入的预算、`retrieve_notes` 的 query、返回证据、最终 `ReviewPlan`。
 
@@ -169,6 +207,8 @@ LANGSMITH_AGENT_ENVIRONMENT=local
 第一次显式创建数据集：`npm run dataset:init`。把命令输出的 ID 写入 `.env` 的 `LANGSMITH_DATASET_ID`。之后运行 `npm run evaluate`，默认复用同一个数据集；缺少 ID 就报错，不会每次悄悄创建新集。
 
 下面是完整 `src/evaluate.ts`，配套的 `dataset.ts` 在下载包内。每轮实验使用 `STUDY_EXPERIMENT` 标识版本：
+
+<CourseCode kind="完整文件 · 联网评估" filename="evaluate.ts" focus="先固定 datasetId，再运行目标函数，最后分别检查状态和引用。" collapsed>
 
 ```ts evaluate.ts
 import { Client } from "langsmith";
@@ -210,6 +250,8 @@ try {
   await awaitAllCallbacks();
 }
 ```
+
+</CourseCode>
 
 创建数据集会向 LangSmith 写数据；评估会发真实模型请求。先设置实验名 `baseline-v1` 运行，再改一个明确因素，例如检索描述或模型，设置 `candidate-v2` 运行。保留同一数据集 ID 与版本，才能逐条比较。[JS/TS 评估说明](https://docs.langchain.com/langsmith/evaluate-llm-application)
 

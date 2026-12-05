@@ -7,23 +7,25 @@ status: 'published'
 tags: ['LangChain', '技术演进', 'Structured Output']
 ---
 
+import CourseCode from "../../components/CourseCode.astro";
+
 import CourseSchemaDemo from "../../components/CourseSchemaDemo.astro";
 
 [课程总纲与本篇指令](/ai-agent/langchain-course/#02-模型交互层)
 
 ## 昨天还能显示，今天分钟数变成了 NaN
 
-第 01 篇把供应商差异关进适配器后，业务稳定拿到了字符串。于是我们做出一张复习卡片：标题一行、动作一行、分钟数一个数字。第一条响应是「耗时：5」，按冒号拆分就成功了。第二条变成「预计需要五分钟」，同样的解析函数返回 `NaN`。
+第 01 篇把供应商差异关进适配器后，业务稳定拿到了字符串。于是我们做出一张复习卡片：标题一行、动作一行、分钟数一个数字。第一条响应是「耗时：5」，按冒号拆分就成功了。第二条变成「预计需要五分钟」，同样的解析函数返回 `NaN`（Not a Number，表示没有得到有效数字）。
 
 这次供应商没换，接口也没报错。失败来自更深一层：**人认为等价的表达，程序未必能按同一个契约消费**。
 
-最先想到的修补是加强提示：「必须用 JSON」。这确实能减少很多格式变化。但看看这个对象：`{"title":"索引","minutes":"5","action":"解释写入成本"}`。它是合法 JSON，`JSON.parse` 会成功；`minutes` 却是字符串，直接做加法可能得到 `"55"`。语法和业务类型是两道不同的门。
+最先想到的修补是加强提示：「必须用 JSON」。这确实能减少很多格式变化。但看看这个对象：`{"title":"索引","minutes":"5","action":"解释写入成本"}`。它是合法 JSON，`JSON.parse` 会成功；`minutes` 却是字符串，直接做加法可能得到 `"55"`。语法和业务类型是两道不同的门。接下来使用 **schema（数据规则）** 规定哪些字段必须存在、类型是什么；**Zod** 是把这些规则写成 TypeScript 代码并实际检查数据的工具。
 
 ## 两次发布，对应两次不同的失败
 
 **2023 年 11 月 6 日，OpenAI 发布 JSON mode**，让开发者可以要求模型返回合法 JSON。它主要回应语法稳定性的问题。**2024 年 8 月 6 日，OpenAI 发布 Structured Outputs**，进一步按开发者给出的 schema 约束结构。后者的发布说明明确区分：合法 JSON 不保证符合指定字段和类型。[JSON mode 发布公告](https://openai.com/index/new-models-and-developer-products-announced-at-devday/) · [Structured Outputs 发布公告](https://openai.com/index/introducing-structured-outputs-in-the-api/)
 
-其中一种关键做法是约束解码：生成过程中根据 schema 限制可接受的后续 token，让不合规则的结构更难被生成。这里没有声称它能判断「索引一定加速所有查询」这样的句子是否真实。供应商的结构化能力也有支持范围，拒绝、截断和传输失败仍然可能发生。
+其中一种关键做法是约束解码：生成过程中根据 schema 限制可接受的后续 token（模型处理与生成的文本单位），让不合规则的结构更难被生成。这里没有声称它能判断「索引一定加速所有查询」这样的句子是否真实。供应商的结构化能力也有支持范围，拒绝、截断和传输失败仍然可能发生。
 
 这是供应商能力的演进。LangChain 的 `withStructuredOutput` 是今天使用相关能力的统一入口之一，具体机制取决于模型集成；不能把这个方法名当成 Structured Outputs 的历史发明。[当前结构化输出文档](https://docs.langchain.com/oss/javascript/langchain/structured-output)
 
@@ -47,16 +49,32 @@ import CourseSchemaDemo from "../../components/CourseSchemaDemo.astro";
 
 把 schema 定下来，还需要把本次资料交给模型。`ChatPromptTemplate` 在这里负责填变量，不保存历史，也不会自行调用模型。填入「索引会增加写入成本」后，得到两条消息：
 
+<CourseCode kind="预期输出 / 流程示意">
+
 ```text
 system → 根据笔记提出一条复习动作，耗时为 1 至 30 分钟的整数。
 human  → 索引会增加写入成本
 ```
 
+</CourseCode>
+
 系统消息表达稳定任务，用户消息携带这次笔记。LangChain 中 `human` 对应用户消息；聊天模型返回 `AIMessage`。把角色分开使信息来源可表达，但它不是一套保证模型绝不受错误指令影响的安全机制。[Messages](https://docs.langchain.com/oss/javascript/langchain/messages)
 
 ## 把三道检查接成同一个函数
 
-在[实验源码](/downloads/langchain-lessons.zip)目录安装依赖后运行 `node src/review.ts`。先看 `makeReview` 的三行：验证输入、填消息、验证结果。真实模型和测试替身都经过它，因此测试能说明空输入究竟有没有触发请求。
+在[实验源码](/downloads/langchain-lessons.zip?v=3)目录安装依赖后运行 `node src/review.ts`。先看 `makeReview` 的三行：验证输入、填消息、验证结果。真实模型和测试替身都经过它，因此测试能说明空输入究竟有没有触发请求。测试替身是返回预设结果的普通函数，用来稳定检查接线。先只看这三行，`parse` 的意思是“检查数据，不合格就报错”：
+
+<CourseCode kind="局部片段 · 需上下文">
+
+```ts
+const input = z.string().trim().min(1).parse(note);
+const messages = await prompt.formatMessages({ note: input });
+return Review.parse(await generate(messages));
+```
+
+</CourseCode>
+
+<CourseCode kind="完整文件 · 离线实验" filename="review.ts" focus="makeReview 的输入检查、消息填充与结果校验；测试装配在后半段。" collapsed>
 
 ```ts review.ts
 import assert from "node:assert/strict";
@@ -107,15 +125,23 @@ if (process.argv.includes("--live")) {
 }
 ```
 
+</CourseCode>
+
 离线输出会说明旧解析器失败、合法 JSON 未必符合 schema、空输入触发零次调用，以及有效卡片通过。最后两条拒绝断言模拟缺字段与越界分钟。它们验证的是程序边界，无法验证真实模型在一百次运行中会生成多少次好答案。
 
 配置 `OPENAI_API_KEY` 和支持结构化输出的 `OPENAI_MODEL` 后，可执行 `node --env-file=.env src/review.ts --live`。供应商错误应让调用失败，由界面提供重试；当前示例没有隐式补字段或自动重试。
 
 ## 新问题：等完整对象回来太慢，能先显示一部分吗
 
+<p class="course-reading">第二遍再读实现细节也可以。首次只需理解：屏幕上出现文字，不等于最终数据已经合格。</p>
+
 可以先显示文本，但「看到了一部分」和「拿到了可提交对象」要分开。假设屏幕只收到 `{"minutes":`，这既不是完整 JSON，也没通过业务校验。过早启用保存按钮，就把延迟问题变成了数据错误。
 
+代码里的 `async function*` 会逐段交出内容，`yield` 交出一段，`for await` 等待并读取这些段。先把它想成一段一段收到文字即可。
+
 下面的独立实验观察普通文本流的状态。运行 `node src/streaming.ts`；带 `--live` 则使用 `model.stream` 获取真实文本片段。它不与前一个结构化请求同时运行，也不会假装将普通文本自动变成 `Review` 对象。
+
+<CourseCode kind="完整文件 · 离线实验" filename="streaming.ts" focus="consume 如何从 pending 走到 complete 或 failed；fixedChunks 提供模拟片段。" collapsed>
 
 ```ts streaming.ts
 import assert from "node:assert/strict";
@@ -158,6 +184,8 @@ if (process.argv.includes("--live")) {
   console.log("stream: partial text retained; complete and failed states distinguished");
 }
 ```
+
+</CourseCode>
 
 | 事件 | 页面可以做什么 | 不能由此推出什么 |
 | --- | --- | --- |

@@ -7,6 +7,8 @@ status: 'published'
 tags: ['LangChain', 'Middleware', 'Human in the loop']
 ---
 
+import CourseCode from "../../components/CourseCode.astro";
+
 import CourseApprovalDemo from "../../components/CourseApprovalDemo.astro";
 
 [课程总纲与本篇指令](/ai-agent/langchain-course/#04-agent-行为控制)
@@ -17,7 +19,7 @@ import CourseApprovalDemo from "../../components/CourseApprovalDemo.astro";
 
 第一反应是把系统提示改成「保存前必须询问」。这可以影响模型行为，但没有提供程序层面的暂停点。另一个办法是在循环里手写 `if`：先查权限，再询问，再写入，再处理失败。规则继续增加时，循环就混进预算、选模型、审批和错误处理，多个项目各复制一份。
 
-我们需要保留通用循环，同时能在几个明确的位置插入自己的策略。
+我们需要保留通用循环，同时能在几个明确的位置插入自己的策略。Middleware（中间件）就是包在模型调用或工具执行周围的一小段程序，可以在前后检查或修改行为。
 
 ## 2025 年：LangChain 选择把策略放进 Middleware
 
@@ -39,11 +41,13 @@ import CourseApprovalDemo from "../../components/CourseApprovalDemo.astro";
 
 本例实际顺序是过滤工具、审批暂停与恢复、执行时再检查权限、最后写入。隐藏工具不能代替执行授权；用户点击批准也不能给一个只读身份凭空增加权限。我们把每条规则放在它真正生效的边界上。
 
-`wrapModelCall` 收到本轮请求，先调整工具集合，再调用 `handler` 执行剩余链路；`await handler(...)` 之后可以观察结果。`wrapToolCall` 包住工具执行，因此适合区分可恢复查询错误和必须上抛的故障。[当前 Middleware](https://docs.langchain.com/oss/javascript/langchain/middleware)
+`handler` 可以先理解成“继续执行后面的流程”这个函数；不调用它，正常链路就不会继续。`wrapModelCall` 收到本轮请求，先调整工具集合，再调用 `handler` 执行剩余链路；`await handler(...)` 之后可以观察结果。`wrapToolCall` 包住工具执行，因此适合区分可恢复查询错误和必须上抛的故障。[当前 Middleware](https://docs.langchain.com/oss/javascript/langchain/middleware)
 
 ## 审批不是另开一次聊天
 
 正常流程现在变成：模型请求保存 → 运行暂停 → 展示待执行动作 → 用户决定 → 在原线程恢复。中断结果里能看到类似下面的简化信息，应用要从实际 interrupt payload 读取它：
+
+<CourseCode kind="示例数据">
 
 ```json
 {
@@ -52,13 +56,19 @@ import CourseApprovalDemo from "../../components/CourseApprovalDemo.astro";
 }
 ```
 
+</CourseCode>
+
+HITL 是 Human-in-the-loop 的缩写，在本例就是“暂停，等一个人批准或拒绝”。线程在这里指一条可恢复的运行历史；`thread_id` 是找回这条历史的编号，第 05 篇再展开。
+
 先预测保存次数：暂停时、拒绝后、批准后、相同操作重试后，各是多少？下面是本地交互模拟；再用后面的真实 HITL 运行验证同样的边界。
 
 <CourseApprovalDemo />
 
 ## 让权限、暂停与重试都留下可验收结果
 
-在[实验项目](/downloads/langchain-lessons.zip)中执行 `node src/approval.ts`。`MemorySaver` 保存中断进度，`Command` 携带审批结果回到同一 `thread_id`。示例使用固定模型请求，审批和工具执行是真实库代码。
+在[实验项目](/downloads/langchain-lessons.zip?v=3)中执行 `node src/approval.ts`。`MemorySaver` 保存中断进度，`Command` 携带审批结果回到同一 `thread_id`。示例使用固定模型请求，审批和工具执行是真实库代码。
+
+<CourseCode kind="完整文件 · 离线实验" filename="approval.ts" focus="savePlan 检查权限；paused 是审批暂停点；Command 恢复；saved.size 验证次数。" collapsed>
 
 ```ts approval.ts
 import assert from "node:assert/strict";
@@ -128,9 +138,11 @@ for (const decision of ["reject", "approve"] as const) {
 console.log("readonly denied; duplicate operation reused; conflicting retry rejected");
 ```
 
+</CourseCode>
+
 输出中拒绝分支的 `saved` 是 0，批准分支是 1。再次执行相同操作仍然是 1；同一操作 ID 携带不同内容会报冲突。只读入口既没有把保存能力交给模型，直接调用工具时也被拒绝。
 
-这里的 Map 只是单进程实验。真实服务需要数据库唯一约束或原子写入保障并发幂等；操作 ID 必须由可信服务为一个业务动作分配，不能让模型随意生成。审批恢复本身不等于去重，重复写入仍应在持久化边界处理。
+同一个操作重复执行仍只产生一次结果，称为幂等。本例的 `Map` 是按键保存值的内存容器，`op-1` 就是这次操作的键；这里的 Map 只是单进程实验。真实服务需要数据库唯一约束或原子写入保障并发幂等；操作 ID 必须由可信服务为一个业务动作分配，不能让模型随意生成。审批恢复本身不等于去重，重复写入仍应在持久化边界处理。
 
 同线程之所以重要，是因为审批决定必须作用在那次暂停的运行上。生产服务还要验证审核人、用户与线程归属，不能允许客户端随便指定线程。[Human-in-the-loop](https://docs.langchain.com/oss/javascript/langchain/human-in-the-loop)
 
@@ -146,6 +158,8 @@ console.log("readonly denied; duplicate operation reused; conflicting retry reje
 | 保存响应超时 | 不知道是否已成功 | 查原操作状态，再决定是否重试 |
 
 下面是局部中间件，供查询实现抛出 `RetryableLookupError` 时使用。它只转换明确识别的错误，保留调用 ID；其他异常继续抛出，避免把程序 bug 伪装成「没找到笔记」。
+
+<CourseCode kind="导出函数 · 供调用方导入" filename="tool-errors.ts" focus="只转换 RetryableLookupError，其余异常继续抛出；需要加入 Agent 的 middleware。" collapsed>
 
 ```ts tool-errors.ts
 import { createMiddleware, ToolMessage } from "langchain";
@@ -169,9 +183,15 @@ export const reportLookupFailure = createMiddleware({
 });
 ```
 
+</CourseCode>
+
 ## 同一个位置，也可以选择模型
 
+<p class="course-reading">第二遍拓展。先跑通批准、拒绝和重试，再读如何替换模型。</p>
+
 当前复习入口只有两类任务：查单条笔记，或综合多条资料。先由服务端确定类别，再选模型，这是**按任务入口路由**。下面函数创建后会一直使用选定模型，不能把它宣传成每轮都会根据难度自动变化。
+
+<CourseCode kind="导出函数 · 供调用方导入" filename="model-selection.ts" focus="选定模型以后把请求交给 handler，需由调用方加入 middleware。" collapsed>
 
 ```ts model-selection.ts
 import { createMiddleware } from "langchain";
@@ -189,6 +209,8 @@ export function chooseStudyModel(task: "lookup" | "synthesis") {
   });
 }
 ```
+
+</CourseCode>
 
 如果真要每轮选择，可以在 `wrapModelCall` 内依据可信运行状态决定 `selectedModel`，但模型能力、延迟、费用都需要评估。简单地因为“消息多了”就换贵模型，并不保证更好的结果。次数预算同样应是代码策略；可用 `modelCallLimitMiddleware` 限制本轮 Agent 的模型调用次数，供应商内部重试则需单独配置。
 

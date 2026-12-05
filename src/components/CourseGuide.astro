@@ -1,0 +1,20 @@
+---
+import { courseLessons, courseHref } from '../data/langchainCourse';
+interface Props { slug: string }
+const lesson = courseLessons.find((item) => item.slug === Astro.props.slug);
+---
+{lesson && <aside class="course-guide" aria-label="本篇阅读引导">
+  <strong>本篇只先弄懂一件事</strong>
+  <p>{lesson.goal}</p>
+  <details>
+    <summary>第一次读：运行方法与成功标志</summary>
+    <dl>
+      <dt>读前</dt><dd>{lesson.before}</dd>
+      <dt>运行</dt><dd>在 <code>{lesson.slug.startsWith('08') ? 'langchain-study' : 'langchain-lessons'}</code> 文件夹，安装依赖后执行 <code>{lesson.command}</code>。</dd>
+      <dt>看到</dt><dd>{lesson.result}</dd>
+      <dt>先看</dt><dd>{lesson.focus}</dd>
+      <dt>后看</dt><dd>{lesson.later}</dd>
+    </dl>
+    <a href={courseHref('start')}>还没运行过？从起步页开始 →</a>
+  </details>
+</aside>}

@@ -1,0 +1,142 @@
+---
+interface Props {
+  filename?: string;
+  kind?: string;
+  focus?: string;
+  collapsed?: boolean;
+}
+
+const { filename, kind = '示例', focus, collapsed = false } = Astro.props;
+const Body = collapsed ? 'details' : 'div';
+---
+
+<section class="course-code" data-course-code aria-label={filename ? `${filename} · ${kind}` : kind}>
+  <div class="code-heading">
+    {filename && <span class="code-filename">{filename}</span>}
+    <span class="code-kind">{kind}</span>
+  </div>
+  {focus && <p class="code-focus"><strong>先看这里：</strong>{focus}</p>}
+  <Body class="code-body">
+    {collapsed && <summary>展开完整代码</summary>}
+    <div class="code-tools">
+      <button type="button" data-code-copy hidden aria-label={filename ? `复制 ${filename} 的代码` : '复制这段代码'}>复制代码</button>
+      <span class="code-feedback" data-code-feedback role="status" aria-live="polite" aria-atomic="true"></span>
+    </div>
+    <div class="code-content"><slot /></div>
+  </Body>
+</section>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-course-code]')) {
+    const code = root.querySelector<HTMLElement>('pre.astro-code > code');
+    const button = root.querySelector<HTMLButtonElement>('[data-code-copy]');
+    const feedback = root.querySelector<HTMLElement>('[data-code-feedback]');
+    if (!code || !button || !feedback || !navigator.clipboard?.writeText) continue;
+    button.hidden = false;
+
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      feedback.textContent = '';
+      try {
+        await navigator.clipboard.writeText(code.textContent ?? '');
+        feedback.dataset.state = 'success';
+        feedback.textContent = '已复制代码。';
+      } catch {
+        feedback.dataset.state = 'error';
+        const selection = window.getSelection();
+        if (selection) {
+          code.closest('pre')?.focus();
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          feedback.textContent = '复制受限，代码已选中。请按 Ctrl+C（Mac：⌘C）。';
+        } else {
+          feedback.textContent = '未能复制。请手动选中代码后按 Ctrl+C（Mac：⌘C）。';
+        }
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  .course-code {
+    min-width: 0;
+    max-width: 100%;
+    margin-block: 24px;
+    overflow: hidden;
+    border: 1px solid #cbded3;
+    border-radius: 12px;
+    background: #f3f8f5;
+  }
+  .code-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    padding: 14px 18px 8px;
+    line-height: 1.6;
+  }
+  .code-filename {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: #203c31;
+    font-family: ui-monospace, monospace;
+    font-size: .9rem;
+    font-weight: 650;
+  }
+  .code-kind { color: #526d64; font-size: .8rem; }
+  .course-code .code-focus {
+    margin: 0;
+    padding: 0 18px 12px;
+    color: #3d5d50;
+    font-size: .88rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  .code-body { min-width: 0; }
+  .code-body > summary {
+    padding: 10px 18px 14px;
+    color: #245b4e;
+    cursor: pointer;
+    font-size: .9rem;
+    font-weight: 600;
+  }
+  .code-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 0 18px 12px;
+  }
+  .code-tools:has(button[hidden]) { display: none; }
+  .code-tools button {
+    min-height: 42px;
+    padding: 7px 12px;
+    border: 1px solid #31796a;
+    border-radius: 7px;
+    color: #245b4e;
+    background: #fff;
+    font: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+  }
+  .code-tools button[hidden] { display: none; }
+  .code-tools button:disabled { cursor: wait; opacity: .65; }
+  .course-code :is(button, summary):focus-visible {
+    outline: 3px solid #79a997;
+    outline-offset: -3px;
+  }
+  .code-feedback { flex: 1 1 160px; color: #31796a; font-size: .82rem; line-height: 1.6; }
+  .code-feedback[data-state='error'] { color: #805428; }
+  .code-content { min-width: 0; max-width: 100%; }
+  .course-code :global(pre.astro-code) { margin: 0; border-radius: 0; }
+  @media (max-width: 560px) {
+    .code-heading { padding-inline: 14px; }
+    .course-code .code-focus { padding-inline: 14px; }
+    .code-body > summary { padding-inline: 14px; }
+    .code-tools { padding-inline: 14px; }
+  }
+</style>

@@ -1,0 +1,140 @@
+---
+title: 'LangChain 起步 · 先跑出第一个结果'
+description: '从下载、打开终端到看到成功输出，再学会读测试、认代码类型和处理常见错误。无需模型账户。'
+pubDate: '2026-12-05'
+type: 'guide'
+status: 'published'
+tags: ['LangChain', '入门', '运行指南']
+---
+
+import CourseCode from "../../components/CourseCode.astro";
+
+先完成一个小目标：让电脑输出一行已经通过检查的结果。第一份实验只用 Node.js 自带功能，不需要模型账户，也不需要先学完 LangChain。
+
+## 我需要先会什么
+
+如果能读懂 `const note = "索引"`，知道 `{ minutes: 5 }` 是一个带字段的对象，也知道函数接收输入并返回结果，就可以开始。TypeScript 在 JavaScript 上加类型提示；例如 `note: string` 表示这里期待一段文本。暂时不熟悉异步语法也没关系，第 01 篇会解释实际用到的部分。
+
+如果连变量、对象、函数都没接触过，可以先读故事和操作网页实验，再补这些 JavaScript 基础后运行代码。课程的目标是理解模型应用的设计，并不要求先理解神经网络训练。
+
+## 第一次运行：三步得到一个结果
+
+**1. 安装并检查 Node.js。** 从 [Node.js 官方下载页](https://nodejs.org/en/download)安装 Node.js 24 LTS，或使用已有的兼容版本。示例要求 Node.js 22.18 或更新版本。安装后重新打开终端，输入：
+
+<CourseCode kind="终端命令">
+
+```sh
+node --version
+```
+
+</CourseCode>
+
+看到类似 `v24.x.x` 的版本号即可继续。Node.js 是在电脑上运行这些 JavaScript / TypeScript 文件的程序；终端只是输入运行命令的窗口。
+
+**2. 下载并解压。** [下载 01–07 实验源码](/downloads/langchain-lessons.zip?v=3)，解压后找到里面的 `langchain-lessons` 文件夹。打开它，应能看到 `package.json`、`README.md` 和 `src` 文件夹。
+
+Windows 可以在这个文件夹空白处右键，选择“在终端中打开”，使用 PowerShell。或者在终端输入 `cd "你的实际解压路径\langchain-lessons"`；有空格的路径要保留引号。macOS / Linux 同样先进入这个文件夹。不要在压缩包预览窗口里直接运行。
+
+**3. 输入下面命令。** 当前目录必须是刚才含 `package.json` 的文件夹，不是 `src` 内部：
+
+<CourseCode kind="终端命令">
+
+```sh
+node src/framework.test.ts
+```
+
+</CourseCode>
+
+这一份文件只依赖 Node.js，暂时不必安装额外包。预期输出：
+
+<CourseCode kind="预期输出 / 流程示意">
+
+```text
+old parser: rejected B; adapters: A/B passed; timeout: propagated
+```
+
+</CourseCode>
+
+看到这一行并回到可以输入命令的提示符，首次实验就成功了。它的意思是：旧解析方式无法处理 B，新适配器处理 A/B 成功，超时也按预期传出了。`rejected` 和 `timeout` 是测试要验证的情况，不是让你重新安装软件的提示。
+
+## 为什么故意出错也算成功
+
+教程用 **断言（assert）** 自动检查“实际发生的事，是否等于我们预期的事”。没有未捕获错误时，这些检查会安静地通过。
+
+| 代码 | 用普通话读出来 |
+| --- | --- |
+| `assert.equal(actual, expected)` | 实际结果必须等于预期结果 |
+| `assert.throws(() => work())` | 这次同步操作应该报错；真的报错才通过 |
+| `await assert.rejects(work())` | 这次异步操作应该失败；真的失败才通过 |
+| `AssertionError` | 某条预期不成立，需要看它附近的代码和输入 |
+
+你可以把第 01 篇最后一个预期答案改成别的文字，再运行一次，观察 `AssertionError`，然后改回去。这样就知道“被验证的失败”和“测试本身失败”有什么区别。
+
+## 跑后面的章节，只安装一次依赖
+
+`package.json` 列出实验依赖的工具包，`package-lock.json` 记录确切版本。在同一个文件夹运行：
+
+<CourseCode kind="终端命令">
+
+```sh
+npm ci
+npm run lesson -- 01
+```
+
+</CourseCode>
+
+`npm` 是随 Node.js 安装的包管理工具；`npm ci` 按锁文件安装依赖，需要网络。首次安装可能花一点时间。安装成功后无需每章重复执行，后面的离线实验不请求模型服务，也不需要 API key。
+
+每次只运行正在读的那篇，把编号改为 `02` 到 `07` 即可。例如：
+
+<CourseCode kind="终端命令">
+
+```sh
+npm run lesson -- 03
+```
+
+</CourseCode>
+
+命令中的 `--` 把后面的 `03` 传给章节运行器；它不是减号运算。第 02 篇会连续执行结构化数据与流式状态两个实验，第 05 篇会连续执行记忆与上下文裁剪两个实验。每章通过后最后会显示 `Lesson 03 passed...` 这样的提示。
+
+所有章节完成后，可以执行 `npm test` 跑全部离线实验，或 `npm run check` 检查 TypeScript 类型。第 08 篇有独立的 `langchain-study` 文件夹，需要在那个目录单独安装依赖和运行。
+
+## 长代码先看哪里
+
+每篇开头都有一个目标，展开“第一次读”可查看运行命令和成功标志。代码栏会告诉你它属于哪种情况：
+
+| 标签 | 应该怎么用 |
+| --- | --- |
+| 完整文件 · 离线实验 | 下载包里有同名文件，可以按文中的命令运行 |
+| 导出函数 · 供调用方导入 | 定义可复用组件，直接执行可能不会打印任何结果 |
+| 局部片段 · 需上下文 | 解释一处实现，依赖前面定义的变量，不能单独运行 |
+| 终端命令 | 输入终端，不要粘贴进 `.ts` 文件 |
+| 预期输出 / 示例数据 | 用来比较结果，不是需要执行的代码 |
+
+先按代码栏的“先看”提示找到两三处关键函数，再展开测试装配细节。不要一开始就记住所有导入和类型名；能够用自己的话描述输入怎样变成结果，比照抄整块代码更能判断是否理解。
+
+## 遇到错误，先对照这里
+
+| 终端提示 | 最先检查 | 可以怎么处理 |
+| --- | --- | --- |
+| `node` 不是命令 / command not found | Node.js 是否装好 | 安装后重开终端，再运行 `node --version` |
+| `ERR_UNKNOWN_FILE_EXTENSION` 或类型语法报错 | Node 版本 | 更新到 Node.js 24 LTS；重新确认当前终端使用的版本 |
+| 找不到 `package.json` / `ENOENT` | 当前文件夹 | 进入解压后真正含 `package.json` 的目录 |
+| 找不到 `src/...` 文件 | 命令所在目录 | 从项目根目录运行，不要先进入 `src` |
+| `ERR_MODULE_NOT_FOUND` | 依赖是否安装 | 在对应项目根目录执行 `npm ci` |
+| npm.ps1 因执行策略无法运行 | PowerShell 选择了脚本入口 | 用 `npm.cmd ci` 或 `npm.cmd run lesson -- 03`；无需为课程修改系统策略 |
+| `.env` 不存在 / Set OPENAI_MODEL | 是否误用了联网命令 | 先用离线章节命令；准备联网时再按正文创建 `.env` |
+| `AssertionError` | 失败断言的实际值与预期值 | 先恢复你改过的输入，与正文输出对照，再逐项检查 |
+
+第一次安装失败若提示超时，先检查网络和 npm 访问，再重试 `npm ci`。不要为了“修复依赖”随手执行升级命令，否则版本会偏离课程验证范围。
+
+## 开始第 01 篇之前
+
+现在你只需要能回答：刚才那一行输出是在证明程序按预期工作，还是证明真实模型很聪明？
+
+<details class="course-answer">
+  <summary>展开参考答案</summary>
+  <p>它证明程序在固定输入下符合预期。这里还没有请求真实模型，所以不能由此判断模型质量。接下来先用稳定实验弄懂每个边界，再把模型接进来观察它的变化。</p>
+</details>
+
+[开始第 01 篇：一次模型调用，为什么会长成一个框架](/ai-agent/langchain-01-framework/)。

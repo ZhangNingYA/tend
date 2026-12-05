@@ -22,8 +22,10 @@ const adapterB: StudyModel = async () => responseB.content.map((part) => part.te
 function makeReview(model: StudyModel) {
   return (text: string) => model({ instruction: "给出一个五分钟复习动作", note: text });
 }
-assert.equal(await makeReview(adapterA)(note), "比较索引的读写代价");
-assert.equal(await makeReview(adapterB)(note), "解释新增记录为什么更慢");
+const reviewWithA = makeReview(adapterA);
+const reviewWithB = makeReview(adapterB);
+assert.equal(await reviewWithA(note), "比较索引的读写代价");
+assert.equal(await reviewWithB(note), "解释新增记录为什么更慢");
 await assert.rejects(makeReview(async () => { throw new Error("timeout"); })(note), /timeout/);
 
 console.log("old parser: rejected B; adapters: A/B passed; timeout: propagated");

@@ -8,6 +8,7 @@ import '../../styles/site.css';
 const entries = (await getCollection('aiAgent')).sort((a, b) =>
   b.data.pubDate.valueOf() - a.data.pubDate.valueOf() ||
   Number(Boolean(b.data.featured)) - Number(Boolean(a.data.featured)) ||
+  Number(b.id === 'langchain-start') - Number(a.id === 'langchain-start') ||
   a.id.localeCompare(b.id, 'en', { numeric: true }),
 );
 const typeLabels = { guide: 'guide', note: 'note', experiment: 'lab' };

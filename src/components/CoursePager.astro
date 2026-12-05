@@ -1,0 +1,12 @@
+---
+import { courseLessons, courseHref } from '../data/langchainCourse';
+interface Props { slug: string }
+const index = courseLessons.findIndex((item) => item.slug === Astro.props.slug);
+const isOverview = Astro.props.slug === 'course';
+const previous = index > 0 ? courseLessons[index - 1] : { slug: 'start', label: '起步：跑出第一个结果' };
+const next = isOverview ? { slug: 'start', label: '起步：跑出第一个结果' } : index >= 0 ? courseLessons[index + 1] : courseLessons[0];
+---
+<nav class="course-pager" aria-label="继续学习">
+  <a href={isOverview ? '/ai-agent/' : courseHref(index === -1 ? 'course' : previous.slug)} rel="prev"><small>← {isOverview ? '返回模块' : index === -1 ? '回到目录' : '上一篇'}</small><strong>{isOverview ? 'AI Agent' : index === -1 ? '课程总纲' : previous.label}</strong></a>
+  <a href={courseHref(next?.slug ?? 'course')} rel={next ? 'next' : undefined}><small>{next ? '下一篇 →' : '回顾课程 →'}</small><strong>{next?.label ?? '八篇的设计路线'}</strong></a>
+</nav>

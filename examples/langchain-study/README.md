@@ -1,8 +1,8 @@
-# Tend learning assistant
+# Tend learning assistant · v2
 
-第 08 篇配套项目：https://www.fulafu.com/ai-agent/langchain-08-project/
+第08篇 https://www.fulafu.com/ai-agent/langchain-08-project/
 
-Node.js >= 22.18，独立目录运行，与 Tend 网站依赖分离。
+Node.js >=22.18，独立项目，与网站依赖分离。
 
 ```sh
 npm ci
@@ -10,29 +10,42 @@ npm run check
 npm test
 ```
 
-离线测试调用真实 createAgent / tool / Store，模型使用 FakeToolCallingModel。
-测试不访问模型服务、不上传 LangSmith；成功输出十项 PASS。
+12项离线验收使用真实createAgent、工具、Store，模型使用FakeToolCallingModel；不访问模型服务，不上传追踪。成功输出12项PASS。
 
-真实模型（会产生 API 费用）：复制 `.env.example` 为 `.env`，填写 OPENAI_API_KEY 和支持工具调用的 OPENAI_MODEL，然后：
+复制 `.env.example` 为 `.env`，填写 OPENAI_API_KEY 与支持工具调用的 OPENAI_MODEL：
+
+```sh
+npm run chat
+```
+
+可输入问题、`/minutes 20` 或 `/quit`。同进程偏好可更新，重启回到默认15分钟；每次问答独立，没有多轮会话恢复。单次运行：
 
 ```sh
 npm start -- "建索引后新增记录为何变慢？"
 ```
 
-本项目仍使用第 06 篇的三维演示向量，适用于这里的索引笔记夹具。真实知识库应替换成经评估的 embedding / retriever，并保留检索前的用户过滤。联网路径未在课程制作时执行。
+联网路径会产生API费用，课程制作时未调用真实模型。检索仍用第06篇同类三维演示向量；开启真实聊天模型不会自动替换成语义embedding。生产知识库应更换检索实现并保留用户过滤。
 
-LangSmith：先按官方文档创建 agent，填写 LANGSMITH_AGENT_ID、LANGSMITH_AGENT_ENVIRONMENT、LANGSMITH_API_KEY，并设 LANGSMITH_TRACING=true。非默认区域或多工作区账户还需对应 endpoint / workspace。一次性命令会等待 tracing callbacks 完成。
+LangSmith追踪：先按官方文档创建Agent，配置 LANGSMITH_AGENT_ID、LANGSMITH_AGENT_ENVIRONMENT、LANGSMITH_API_KEY、LANGSMITH_TRACING=true。特殊区域/多工作区需对应 endpoint/workspace。
+
+第一次显式创建评估集（写入LangSmith，不调用模型）：
+
+```sh
+npm run dataset:init
+```
+
+将打印的 LANGSMITH_DATASET_ID 写进 `.env`，后续固定复用。修改 STUDY_EXPERIMENT 来标识对照版本，再运行：
 
 ```sh
 npm run evaluate
 ```
 
-此命令会向 LangSmith 新建三行数据集并运行真实模型实验，每次创建新数据集。自动评分只比较 status 和 citations；内容是否由证据支持需人工核查。
+评估会调用真实模型，规则只比较status与citations。内容是否受到证据支持、复习动作是否可执行需要人工判断。缺少数据集ID时不会自动新建，避免实验悄悄更换样本。
 
-- `src/assistant.ts`：输入 → 偏好 → Agent / 检索 → 结构与业务校验 → 预览。
-- `src/offline.ts`：十项离线验收。
-- `src/runtime.ts`：真实模型与演示用户上下文。
-- `src/live.ts`：单次运行，等待追踪完成。
-- `src/evaluate.ts`：上传数据集、运行实验、规则评分。
+- assistant.ts：输入→偏好→Agent/检索→业务校验→预览。
+- session.ts / cli.ts：偏好设置与连续提问的终端入口。
+- runtime.ts / live.ts：真实模型与单次调用。
+- offline.ts：12项确定性验收。
+- dataset.ts / evaluate.ts：固定数据集与实验。
 
-这是一轮请求的可运行核心，不含登录系统、HTTP 服务、持久化部署或写入计划。trustedUserId 在服务端接入时必须来自认证结果；示例固定值只用于本地实验。没有注册保存工具；测试检查预览前后偏好数据不变。来源存在不等于语义正确。结构化错误立即抛出，调用方决定重试或显示错误。
+这是可运行的本地终端应用，不含登录、HTTP服务、生产持久化或计划写入。用户ID是本地演示值，服务端接入必须来自认证结果。没有注册保存工具；重复业务写入需另接审批、幂等与数据库约束。来源存在不等于语义正确。

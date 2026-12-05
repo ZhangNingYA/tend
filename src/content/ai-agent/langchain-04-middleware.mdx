@@ -1,6 +1,6 @@
 ---
-title: 'LangChain 04 · 给 Agent 加上行为边界'
-description: '在保存复习计划之前处理模型选择、工具权限、异常和人工审批。'
+title: 'LangChain 04 · 模型说要保存，程序就该执行吗'
+description: '沿着误保存、审批暂停和超时重试，推导 middleware、授权与幂等为什么分别存在。'
 pubDate: '2026-12-05'
 type: 'guide'
 status: 'published'
@@ -9,114 +9,169 @@ tags: ['LangChain', 'Middleware', 'Human in the loop']
 
 import CourseApprovalDemo from "../../components/CourseApprovalDemo.astro";
 
-[课程目录与提示词](/ai-agent/langchain-course/)
+[课程总纲与本篇指令](/ai-agent/langchain-course/#04-agent-行为控制)
 
-## 默认循环遇到写入
+## 「给我看看」为什么不能变成一次保存
 
-「给我一份计划」可以只是预览。「把它保存到我的复习列表」会改变数据。假设模型两次发出相同的保存请求，又恰好遇到超时。单凭提示词，应用无法知道这笔写入是否获准、有没有成功过，或者是否应该重试。
+第 03 篇的循环会执行模型提出的工具调用。现在加入 `save_plan`。在教学故障中，用户只要求预览，模型却请求保存；如果原循环按工具名称直接分派，记录就写进去了。最后一句“我已经帮你保存”即使听起来贴心，仍然偏离用户意图。
 
-## 把策略放到相应的钩子
+第一反应是把系统提示改成「保存前必须询问」。这可以影响模型行为，但没有提供程序层面的暂停点。另一个办法是在循环里手写 `if`：先查权限，再询问，再写入，再处理失败。规则继续增加时，循环就混进预算、选模型、审批和错误处理，多个项目各复制一份。
 
-| 策略 | 介入位置 | 学习助手的规则 |
+我们需要保留通用循环，同时能在几个明确的位置插入自己的策略。
+
+## 2025 年：LangChain 选择把策略放进 Middleware
+
+**2025 年 9 月 8 日，LangChain 团队介绍 Agent Middleware，面向 1.0 alpha**。官方解释的压力包括控制状态、模型输入和执行步骤；不断给循环增加零散钩子与参数，又让组合变得困难。团队选择用可组合中间件定制核心循环。[设计说明](https://www.langchain.com/blog/agent-middleware)
+
+**2025 年 10 月 22 日，Sydney Runkle 与 LangChain OSS 团队发布 1.0 公告**，将精简的 Agent 入口和 middleware 纳入正式设计。[1.0 发布公告](https://www.langchain.com/blog/langchain-langgraph-1dot0)
+
+这项选择的结果是策略可以和循环实现分开，但策略之间的顺序、共享状态和失败语义仍需开发者理解。下面使用当前 JS/TS 的钩子名称；不会照搬 alpha 公告里的旧接口。
+
+## 三道门分别决定什么
+
+沿着一次保存请求，分别检查三个条件：
+
+| 控制位置 | 判断 | 能保证什么 |
 | --- | --- | --- |
-| 动态选模型 | `wrapModelCall` | 简单查询使用基础模型，需要综合多份笔记的任务选能力更强的模型 |
-| 收窄工具集合 | `wrapModelCall` | 给只读会话下发查询能力，避免让模型提出保存请求 |
-| 执行错误 | `wrapToolCall` | 把可恢复的错误转成带调用 ID 的工具消息 |
-| 保存审批 | `humanInTheLoopMiddleware` | 收到 `save_plan` 时暂停，等待用户决定 |
+| 模型选择前 | 这个会话能看到 save_plan 吗 | 减少不合适的工具请求 |
+| 实际执行时 | 当前身份有写权限吗 | 即使绕过模型，后端仍拒绝无权写入 |
+| 本次写入前 | 用户批准这组参数了吗 | 有权限也要确认这一次动作 |
 
-动态模型可以通过 `handler({ ...request, model: selectedModel })` 替换本轮模型。工具显隐同样通过请求的 `tools` 调整。权限的最后一道检查在工具及底层写入服务，那里应根据后端已验证的身份判断是否可写。超时后结果未知时，先用操作 ID 查询实际状态。重复提交同一操作 ID 应返回原结果，避免多写一条。 [Middleware](https://docs.langchain.com/oss/javascript/langchain/middleware) · [Tools](https://docs.langchain.com/oss/javascript/langchain/tools)
+本例实际顺序是过滤工具、审批暂停与恢复、执行时再检查权限、最后写入。隐藏工具不能代替执行授权；用户点击批准也不能给一个只读身份凭空增加权限。我们把每条规则放在它真正生效的边界上。
+
+`wrapModelCall` 收到本轮请求，先调整工具集合，再调用 `handler` 执行剩余链路；`await handler(...)` 之后可以观察结果。`wrapToolCall` 包住工具执行，因此适合区分可恢复查询错误和必须上抛的故障。[当前 Middleware](https://docs.langchain.com/oss/javascript/langchain/middleware)
+
+## 审批不是另开一次聊天
+
+正常流程现在变成：模型请求保存 → 运行暂停 → 展示待执行动作 → 用户决定 → 在原线程恢复。中断结果里能看到类似下面的简化信息，应用要从实际 interrupt payload 读取它：
+
+```json
+{
+  "actionRequests": [{ "name": "save_plan", "args": { "title": "索引复习" } }],
+  "reviewConfigs": [{ "actionName": "save_plan", "allowedDecisions": ["approve", "reject"] }]
+}
+```
+
+先预测保存次数：暂停时、拒绝后、批准后、相同操作重试后，各是多少？下面是本地交互模拟；再用后面的真实 HITL 运行验证同样的边界。
 
 <CourseApprovalDemo />
 
-## 用同一线程恢复审批
+## 让权限、暂停与重试都留下可验收结果
 
-安装 `langchain@1.6.10 @langchain/core@1 @langchain/langgraph@1 zod@4`，将示例存成 `approval.ts` 并运行 `node approval.ts`。示例使用测试模型按顺序请求工具，不需要供应商凭证。每个分支都检查运行确实暂停，以及暂停期间的写入次数。
+在[实验项目](/downloads/langchain-lessons.zip)中执行 `node src/approval.ts`。`MemorySaver` 保存中断进度，`Command` 携带审批结果回到同一 `thread_id`。示例使用固定模型请求，审批和工具执行是真实库代码。
 
 ```ts approval.ts
 import assert from "node:assert/strict";
-import {
-  createAgent,
-  createMiddleware,
-  FakeToolCallingModel,
-  humanInTheLoopMiddleware,
-  tool,
-  ToolMessage,
-} from "langchain";
+import { createAgent, createMiddleware, FakeToolCallingModel, humanInTheLoopMiddleware, tool } from "langchain";
 import { Command, MemorySaver } from "@langchain/langgraph";
 import { z } from "zod";
 
-async function testDecision(decision: "approve" | "reject") {
+function session(mayWrite: boolean, requestSave: boolean) {
   const saved = new Map<string, string>();
-  const mayWrite = true; // 示例中由可信调用方给定
-  const savePlan = tool(
-    ({ operationId, title }) => {
-      if (!mayWrite) throw new Error("write denied");
-      if (!saved.has(operationId)) saved.set(operationId, title);
-      return saved.get(operationId)!;
-    },
-    {
-      name: "save_plan",
-      description: "把复习计划写入当前用户的列表。",
-      schema: z.object({ operationId: z.string(), title: z.string() }),
-    },
-  );
-
-  const limitAccess = createMiddleware({
-    name: "LimitPlanAccess",
-    wrapModelCall: (request, handler) => handler({
-      ...request,
-      tools: mayWrite ? request.tools : request.tools.filter((item) => item.name !== "save_plan"),
-    }),
+  const operationId = "op-1"; // Assigned by the trusted service for this action.
+  const savePlan = tool(({ title }) => {
+    if (!mayWrite) throw new Error("write denied");
+    const existing = saved.get(operationId);
+    if (existing !== undefined && existing !== title) throw new Error("operation conflict");
+    if (!saved.has(operationId)) saved.set(operationId, title);
+    return saved.get(operationId)!;
+  }, {
+    name: "save_plan", description: "保存已确认的复习计划。",
+    schema: z.object({ title: z.string().min(1) }),
   });
-  const explainToolErrors = createMiddleware({
-    name: "ExplainToolErrors",
-    wrapToolCall: async (request, handler) => {
-      try {
-        return await handler(request);
-      } catch (error) {
-        if (error instanceof Error && error.message === "write denied" && request.toolCall.id) {
-          return new ToolMessage({
-            content: "当前用户无权保存。",
-            tool_call_id: request.toolCall.id,
-          });
-        }
-        throw error;
-      }
+  const offered: string[][] = [];
+  const access = createMiddleware({
+    name: "OfferAuthorizedTools",
+    wrapModelCall: (request, handler) => {
+      const tools = mayWrite ? request.tools : request.tools.filter((t) => t.name !== "save_plan");
+      offered.push(tools.map((t) => String(t.name)));
+      return handler({ ...request, tools });
     },
   });
-
+  const model = new FakeToolCallingModel({ toolCalls: requestSave ? [
+    [{ name: "save_plan", args: { title: "索引复习" }, id: "call_1" }], [],
+  ] : [[]] });
   const agent = createAgent({
-    model: new FakeToolCallingModel({
-      toolCalls: [[{ name: "save_plan", args: { operationId: "op-1", title: "索引复习" }, id: "call-1" }], []],
-    }),
-    tools: [savePlan],
-    checkpointer: new MemorySaver(),
-    middleware: [limitAccess, explainToolErrors, humanInTheLoopMiddleware({
+    model, tools: [savePlan], checkpointer: new MemorySaver(),
+    middleware: [access, humanInTheLoopMiddleware({
       interruptOn: { save_plan: { allowedDecisions: ["approve", "reject"] } },
     })],
   });
-
-  const config = { configurable: { thread_id: decision } };
-  const paused = await agent.invoke({ messages: [{ role: "user", content: "保存计划" }] }, config);
-  assert.equal(paused.__interrupt__?.length, 1);
-  assert.equal(saved.size, 0);
-
-  const response = decision === "approve"
-    ? { type: "approve" as const }
-    : { type: "reject" as const, message: "本次只预览" };
-  await agent.invoke(new Command({ resume: { decisions: [response] } }), config);
-  assert.equal(saved.size, decision === "approve" ? 1 : 0);
+  return { agent, saved, savePlan, offered };
 }
 
-await testDecision("reject");
-await testDecision("approve");
+const readonly = session(false, false);
+await readonly.agent.invoke({ messages: [{ role: "user", content: "只看计划" }] }, {
+  configurable: { thread_id: "learner-1/readonly" },
+});
+assert.equal(readonly.offered[0].includes("save_plan"), false);
+await assert.rejects(readonly.savePlan.invoke({ title: "绕过模型直接写" }), /write denied/);
+assert.equal(readonly.saved.size, 0);
+
+for (const decision of ["reject", "approve"] as const) {
+  const current = session(true, true);
+  const config = { configurable: { thread_id: `learner-1/${decision}` } };
+  const paused = await current.agent.invoke({ messages: [{ role: "user", content: "保存计划" }] }, config);
+  assert.equal(paused.__interrupt__?.length, 1);
+  assert.equal(current.saved.size, 0);
+  const response = decision === "approve" ? { type: "approve" as const }
+    : { type: "reject" as const, message: "本次只预览" };
+  await current.agent.invoke(new Command({ resume: { decisions: [response] } }), config);
+  assert.equal(current.saved.size, decision === "approve" ? 1 : 0);
+  if (decision === "approve") {
+    await current.savePlan.invoke({ title: "索引复习" });
+    assert.equal(current.saved.size, 1);
+    await assert.rejects(current.savePlan.invoke({ title: "另一份计划" }), /operation conflict/);
+  }
+  console.log({ decision, saved: current.saved.size });
+}
+console.log("readonly denied; duplicate operation reused; conflicting retry rejected");
 ```
 
-中断后，checkpointer 保存运行进度。应用应将 `actionRequests` 的名称、参数及允许的决定展示给审核人，再用同一 `thread_id` 提交审核结果。演示中的 `MemorySaver` 只在当前进程保留数据。要让审批跨重启存续，需要接持久化 checkpointer。 [Human-in-the-loop](https://docs.langchain.com/oss/javascript/langchain/human-in-the-loop)
+输出中拒绝分支的 `saved` 是 0，批准分支是 1。再次执行相同操作仍然是 1；同一操作 ID 携带不同内容会报冲突。只读入口既没有把保存能力交给模型，直接调用工具时也被拒绝。
 
-## 根据已确认的任务选择模型
+这里的 Map 只是单进程实验。真实服务需要数据库唯一约束或原子写入保障并发幂等；操作 ID 必须由可信服务为一个业务动作分配，不能让模型随意生成。审批恢复本身不等于去重，重复写入仍应在持久化边界处理。
 
-下面是接入真实模型的局部示例，需安装 `@langchain/openai@1`。任务类别来自后端选定的入口。模型标识来自环境变量，并应具备本篇工具所需的能力。把中间件加入 `createAgent` 的 `middleware` 数组，它会在每一轮模型调用前生效。
+同线程之所以重要，是因为审批决定必须作用在那次暂停的运行上。生产服务还要验证审核人、用户与线程归属，不能允许客户端随便指定线程。[Human-in-the-loop](https://docs.langchain.com/oss/javascript/langchain/human-in-the-loop)
+
+## 超时以后，为什么不能统一「再来一次」
+
+查询超时通常可以重试；保存超时却可能是数据库已写成功，只是响应丢了。如果直接分配新操作 ID 重试，会制造第二条记录。先用原操作 ID 查状态，才能区分未执行与执行结果未知。
+
+| 失败 | 应用掌握的信息 | 合理动作 |
+| --- | --- | --- |
+| 没有写权限 | 确定不能执行 | 拒绝，不靠模型重试 |
+| 用户拒绝审批 | 确定本次不应执行 | 返回拒绝结果 |
+| 只读查询暂时失败 | 数据未改变 | 在预算内重试或提示稍后 |
+| 保存响应超时 | 不知道是否已成功 | 查原操作状态，再决定是否重试 |
+
+下面是局部中间件，供查询实现抛出 `RetryableLookupError` 时使用。它只转换明确识别的错误，保留调用 ID；其他异常继续抛出，避免把程序 bug 伪装成「没找到笔记」。
+
+```ts tool-errors.ts
+import { createMiddleware, ToolMessage } from "langchain";
+
+export class RetryableLookupError extends Error {}
+export const reportLookupFailure = createMiddleware({
+  name: "ReportLookupFailure",
+  wrapToolCall: async (request, handler) => {
+    try {
+      return await handler(request);
+    } catch (error) {
+      if (error instanceof RetryableLookupError && request.toolCall.id) {
+        return new ToolMessage({
+          content: "查询暂时失败，可稍后重试；这不是查无结果。",
+          tool_call_id: request.toolCall.id,
+        });
+      }
+      throw error;
+    }
+  },
+});
+```
+
+## 同一个位置，也可以选择模型
+
+当前复习入口只有两类任务：查单条笔记，或综合多条资料。先由服务端确定类别，再选模型，这是**按任务入口路由**。下面函数创建后会一直使用选定模型，不能把它宣传成每轮都会根据难度自动变化。
 
 ```ts model-selection.ts
 import { createMiddleware } from "langchain";
@@ -135,10 +190,17 @@ export function chooseStudyModel(task: "lookup" | "synthesis") {
 }
 ```
 
-任务路由要根据实际质量、延迟和费用评估。上面的分类展示策略接入位置，两种任务各自该用哪个模型需要用自己的评估集决定。
+如果真要每轮选择，可以在 `wrapModelCall` 内依据可信运行状态决定 `selectedModel`，但模型能力、延迟、费用都需要评估。简单地因为“消息多了”就换贵模型，并不保证更好的结果。次数预算同样应是代码策略；可用 `modelCallLimitMiddleware` 限制本轮 Agent 的模型调用次数，供应商内部重试则需单独配置。
 
-## 练习
+## 这一轮解决了什么，又引出了什么
 
-先看两条测试断言。拒绝审批之后计划列表仍为空，批准之后只出现一条。再让可信调用方给出只读身份，验收工具没有出现在模型请求里，且尝试直接调用写入工具也失败。把操作 ID 改为由服务端分配，并用同一个 ID 模拟一次重试，核对最终只有一条记录。
+我们把“能否执行”从模型建议推进到了可测试的程序边界。新增成本是审批状态、身份校验与持久化。只要人可能过几分钟才批准，运行就需要活过当前请求；如果进程重启，内存 Map 和 `MemorySaver` 都会丢失。
 
-下一篇延续 `thread_id`，让续聊找得到历史，让学习偏好跨不同会话可用。 [第 05 篇](/ai-agent/langchain-05-memory/)
+练习：把审批恢复的线程改成另一个线程，再解释为什么它不是“继续原动作”。然后把同一操作 ID 的 title 改掉，确认系统拒绝覆盖旧结果。
+
+<details class="course-answer">
+  <summary>展开参考解释</summary>
+  <p>另一个线程没有原来的中断位置，因此不能指望它恢复同一动作；应回到服务端绑定的原线程。相同操作 ID 代表同一次业务动作，参数变了就存在冲突，不能默默覆盖或再写一次。进程重启后的恢复需要持久化存储，这正是下一篇的起点。</p>
+</details>
+
+[第 05 篇：保存了聊天记录，为什么助手还是会忘](/ai-agent/langchain-05-memory/)。

@@ -1,77 +1,165 @@
 ---
-title: 'LangChain 05 · 让助手知道刚才说了什么'
-description: '用线程、checkpoint 和 Store 区分续聊状态、长期偏好与模型上下文。'
+title: 'LangChain 05 · 保存了聊天记录，为什么助手还是会忘'
+description: '从无状态续聊、跨线程偏好和设置冲突，推导 checkpoint、Store 与本轮上下文的不同职责。'
 pubDate: '2026-12-05'
 type: 'guide'
 status: 'published'
-tags: ['LangChain', 'State', 'Memory']
+tags: ['LangChain', 'Memory', '技术演进']
 ---
 
 import CourseMemoryDemo from "../../components/CourseMemoryDemo.astro";
 
-[课程目录与提示词](/ai-agent/langchain-course/)
+[课程总纲与本篇指令](/ai-agent/langchain-course/#05-状态与记忆)
 
-## 两句话需要两种记忆
+## 聊天记录在屏幕上，为什么模型还会忘
 
-用户说「我刚才那份呢」，助手要知道当前会话谈的是数据库索引。用户说「以后每次给我 15 分钟」，即使第二天开了新会话，学习计划也应该读取同一个偏好。第一句话依赖线程内的状态，第二句话依赖按用户组织的长期数据。
+用户先说「请复习数据库索引」，下一句是「我刚才那份呢」。页面显示着两条消息，后端却只把第二句传给模型。于是模型追问“你指哪一份”。视觉上的连续聊天，与后端请求中的上下文不是一回事。
 
-## State、thread 和 checkpoint
+最直接的修复是每次把完整历史重新发送。这能续聊，但运行被审批中断时，还需要记住暂停在哪里；进程失败时，还要知道哪些步骤已经完成。仅保存一串聊天气泡不足以表达这些执行状态。
 
-Agent 的状态包含 `messages`，也可以扩展成业务需要的结构。运行状态会随调用推进，在图步骤边界由 checkpointer 保存；执行被中断时也可以从已保存的状态恢复。后续调用使用同一个 `thread_id` 时，可以在原来的会话上继续。应用应在服务端把线程归属绑定到已登录用户，再从可信身份生成或查询存储键。 [Short-term memory](https://docs.langchain.com/oss/javascript/langchain/short-term-memory) · [Persistence](https://docs.langchain.com/oss/javascript/langgraph/persistence)
+先区分三个对象：`State` 是某次运行当前持有的数据，`thread_id` 标识要延续哪条执行历史，checkpoint 是图步骤边界保存的状态快照。保存快照让后续调用能恢复状态；并不改变模型参数，也不保证模型理解每条历史。
+
+## 2024 年：为什么同一个产品里又出现 Store
+
+**2024 年 8 月 7 日，LangChain 团队发布 LangGraph v0.2**，介绍 checkpoint 与可独立实现的存储适配体系，回应不同持久化后端的接入需求。checkpoint 在此之前已经存在，这次发布不是“记忆的发明”。[v0.2 公告](https://www.langchain.com/blog/langgraph-v0-2)
+
+同线程恢复仍解决不了另一句话：「以后每次给我 15 分钟。」今天的聊天结束，明天新开线程，这个偏好仍应存在。**2024 年 10 月 8 日，团队发布跨线程长期记忆支持**，选择以 namespace 组织文档，用 put/get/search 等接口读写。把记忆内容与提取策略留给应用，没有强制规定万能记忆格式。[长期记忆设计说明](https://www.langchain.com/blog/launching-long-term-memory-support-in-langgraph)
+
+由此出现两个不同范围：checkpoint 追踪一条运行历史，Store 保存需要跨历史共享的数据。两者都可以有持久化实现；“长期”描述访问范围和用途，不意味着选了 `InMemoryStore` 就能跨进程永久存在。
+
+## 从同线程到另一用户，逐步检查边界
+
+先预测：今天续聊、明天新开线程、另一位用户打开同名会话，分别该看到哪些历史和偏好？下面是固定数据演示，随后用代码验证。
 
 <CourseMemoryDemo />
 
-## 用 Store 保存跨线程偏好
+| 数据 | 归属 | 本例实际内容 |
+| --- | --- | --- |
+| 线程历史 | learner-1/today | 请复习数据库索引 → 我刚才那份呢 |
+| 用户偏好 | learner-1/preferences | minutes: 15 |
+| 本轮模型请求 | 当前调用 | 上述线程消息 + 当前预算指令 |
 
-将示例保存为 `memory.ts` 并运行 `node memory.ts`。安装 `langchain@1.6.10 @langchain/core@1 @langchain/langgraph@1`，使用与前篇相同的离线测试模型。测试中的用户标识由调用方提供，实际网站应从登录会话取得。
+如果把所有用户都放进 `thread_id: "today"`，就混淆了执行历史。反过来，如果把偏好只存在线程里，明天的新线程又读不到它。真实网站必须在服务端验证身份和线程归属，不能把客户端传来的用户 ID 当作授权。
+
+## 更新偏好，不等于让旧聊天替你做决定
+
+假设用户把时长从 15 改成 20。如果之前每轮都把「预算 15 分钟」写进聊天历史，旧消息会继续存在。当前设置与过去的叙述就发生了冲突。
+
+本例作一个明确选择：偏好由确认过的设置入口写入 Store，每轮调用前读取最新值，放进当前系统提示。历史继续记录用户说过的话，当前预算单独提供。助手曾经提及的旧预算仍可能留在历史中，这个测试模型也会回显它；动态系统提示不会删除旧值。模型怎样处理冲突仍需评估；最终业务预算校验会在第 08 篇负责兜底。
+
+下面实验先运行无状态版本，再加入 checkpoint 与 Store。执行 `node src/memory.ts`：
 
 ```ts memory.ts
 import assert from "node:assert/strict";
-import { createAgent, FakeToolCallingModel } from "langchain";
+import { createAgent, createMiddleware, FakeToolCallingModel } from "langchain";
 import { InMemoryStore, MemorySaver } from "@langchain/langgraph";
+import { z } from "zod";
+
+const input = (content: string) => ({ messages: [{ role: "user" as const, content }] });
+const stateless = createAgent({ model: new FakeToolCallingModel(), tools: [] });
+await stateless.invoke(input("请复习数据库索引"));
+const lost = await stateless.invoke(input("我刚才那份呢"));
+assert.equal(lost.messages.filter((m) => m.type === "human").length, 1);
 
 const store = new InMemoryStore();
-const agent = createAgent({
-  model: new FakeToolCallingModel(),
-  tools: [],
-  checkpointer: new MemorySaver(),
-  store,
-});
-
-await store.put(["learner-1", "preferences"], "review", { minutes: 15 });
-
-async function ask(userId: string, threadId: string, text: string) {
-  const record = await store.get([userId, "preferences"], "review");
-  const minutes = record?.value.minutes ?? 5;
-  return agent.invoke(
-    { messages: [{ role: "user", content: "本次预算 " + minutes + " 分钟。" + text }] },
-    { configurable: { thread_id: userId + "/" + threadId } },
-  );
+const checkpointer = new MemorySaver();
+async function setPreference(userId: string, minutes: number) {
+  // Explicit confirmed setting, not automatic extraction from conversation.
+  await store.put([userId, "preferences"], "review", {
+    minutes: z.number().int().min(1).max(30).parse(minutes),
+  });
 }
-
-await ask("learner-1", "today", "请复习数据库索引");
-const followUp = await ask("learner-1", "today", "我刚才那份呢");
-const newThread = await ask("learner-1", "tomorrow", "安排新的复习");
-const otherUser = await ask("learner-2", "today", "安排新的复习");
-
-const userMessages = (result: typeof followUp) =>
-  result.messages.filter((message) => message.type === "human").map((message) => String(message.content));
-
-assert.match(userMessages(followUp)[0], /数据库索引/);
-assert.equal(userMessages(followUp).length, 2);
-assert.equal(userMessages(newThread).length, 1);
-assert.match(userMessages(newThread)[0], /15 分钟/);
-assert.match(userMessages(otherUser)[0], /5 分钟/);
+const observedBudgets: number[] = [];
+function forUser(userId: string) {
+  return createAgent({
+    model: new FakeToolCallingModel(), tools: [], checkpointer,
+    middleware: [createMiddleware({
+      name: "CurrentStudyBudget",
+      wrapModelCall: async (request, handler) => {
+        const record = await store.get([userId, "preferences"], "review");
+        const minutes = Number(record?.value.minutes ?? 5);
+        observedBudgets.push(minutes);
+        return handler({ ...request, systemPrompt: `本轮使用当前设置：${minutes} 分钟。` });
+      },
+    })],
+  });
+}
+const learner = forUser("learner-1");
+const today = { configurable: { thread_id: "learner-1/today" } };
+await setPreference("learner-1", 15);
+await learner.invoke(input("请复习数据库索引"), today);
+const followUp = await learner.invoke(input("我刚才那份呢"), today);
+const tomorrow = await learner.invoke(input("安排新的复习"), {
+  configurable: { thread_id: "learner-1/tomorrow" },
+});
+const other = await forUser("learner-2").invoke(input("安排新的复习"), {
+  configurable: { thread_id: "learner-2/today" },
+});
+const count = (result: typeof followUp) => result.messages.filter((m) => m.type === "human").length;
+assert.deepEqual([count(followUp), count(tomorrow), count(other)], [2, 1, 1]);
+assert.deepEqual(observedBudgets, [15, 15, 15, 5]);
+await setPreference("learner-1", 20);
+await learner.invoke(input("按新设置安排"), today);
+assert.equal(observedBudgets.at(-1), 20);
+assert.equal(followUp.messages.filter((m) => m.type === "human").some((m) => String(m.content).includes("15")), false);
+console.log("without checkpoint: 1; same/new/other: 2/1/1; current preference: 15 -> 20");
 ```
 
-两个内存组件都会随进程退出清空。生产环境用持久化后端保存 checkpoint 和偏好，并分别设置保留和删除策略。存储偏好后，应用还要把本次需要的字段读进消息或运行上下文，模型才会使用它。 [Long-term memory](https://docs.langchain.com/oss/javascript/langchain/long-term-memory)
+结果是无 checkpoint 时第二次只有一条用户消息；同线程、新线程、另一用户的消息数分别是 2、1、1；修改偏好后下一次模型请求使用 20。中间件让偏好注入成为可观察动作，Store 不会自己偷偷把文档放进模型上下文。
 
-## 控制发给模型的上下文
+这里的设置函数只接受整数，没有实现自然语言自动记忆。要把“以后都用 15 分钟”转成设置，还需要识别意图、提取字段、确认与授权。不要因为模型在聊天里承诺“我记住了”，就断定持久化写入已经发生。[短期记忆](https://docs.langchain.com/oss/javascript/langchain/short-term-memory) · [长期记忆](https://docs.langchain.com/oss/javascript/langchain/long-term-memory)
 
-十次聊天后，一份完整历史可能超过上下文预算。先把长期偏好保留在 Store，再考虑给本次请求传入近期对话和较早历史的摘要。若保留包含工具请求的助手消息，相关工具结果要一起保留，并保持顺序。裁掉旧轮次时按完整消息组处理，可用原先的多工具轨迹做回归。 [消息裁剪与摘要](https://docs.langchain.com/oss/javascript/langchain/short-term-memory#common-patterns)
+## 保存越多，发给模型的就一定要越多吗
 
-## 练习
+完整历史有审计与恢复价值，但一次模型请求的上下文预算有限。于是需要区分**保存什么**与**本轮发送什么**。旧记录可以留在持久化存储，同时只把近期轮次或摘要送给模型。
 
-把 `learner-1` 的分钟数改成 20，再打开第三个线程。验收条件是新线程读到 20 分钟，读取第二位用户时仍得到默认 5 分钟，且新线程没有「数据库索引」的旧消息。
+最容易写的代码是 `messages.slice(-3)`。遇到工具时会怎样？下面五条消息里，最后三条恰好以工具结果开头，对应的工具请求却被裁掉。
 
-偏好只占几个字段，学习资料却可能有数百篇。下一篇会从笔记的正文里找答案。 [第 06 篇](/ai-agent/langchain-06-rag/)
+```text
+human：查索引
+assistant：请求 find_notes，ID=call_1
+ tool：返回 db-1，tool_call_id=call_1  ← slice(-3) 从这里开始
+assistant：索引有写入成本
+human：再给一道题
+```
+
+运行 `node src/context.ts`，比较按条数截断和按用户消息边界保留：
+
+```ts context.ts
+import assert from "node:assert/strict";
+import { AIMessage, HumanMessage, ToolMessage } from "langchain";
+import type { BaseMessage } from "@langchain/core/messages";
+
+const history: BaseMessage[] = [
+  new HumanMessage("查索引"),
+  new AIMessage({ content: "", tool_calls: [{ name: "find_notes", args: { keyword: "索引" }, id: "call_1" }] }),
+  new ToolMessage({ content: "db-1", tool_call_id: "call_1" }),
+  new AIMessage("索引有写入成本"),
+  new HumanMessage("再给一道题"),
+];
+// slice(-3) retains the result but drops its corresponding request.
+assert.equal(history.slice(-3)[0].type, "tool");
+function recentTurns(messages: BaseMessage[], turns: number) {
+  const starts = messages.flatMap((message, index) => message.type === "human" ? [index] : []);
+  const start = starts[Math.max(0, starts.length - turns)] ?? 0;
+  return messages.slice(start);
+}
+assert.equal(recentTurns(history, 1).length, 1);
+assert.equal(recentTurns(history, 2).length, 5);
+console.log("last 3 messages: orphaned tool result; last 1/2 user-message groups: 1/5 messages");
+```
+
+这个教学函数仅适用于每轮由用户消息开头、工具交互完整的记录。它还不是 token 预算器，也不能处理任意未完成中断。正式裁剪需要保留系统指令、有效工具消息关联及最近必要内容；摘要可能遗漏细节，应保留可追溯原记录。[上下文管理模式](https://docs.langchain.com/oss/javascript/langchain/short-term-memory#common-patterns)
+
+## 结果：记忆成为数据流，而不是一句承诺
+
+这次改造解决了三个独立问题：线程延续、偏好跨线程、最新设置注入。代价是身份、存储生命周期和上下文选择都成为应用责任。两个内存组件重启就清空；真实部署要选择持久化后端，并明确删除和保留策略。
+
+练习：先把 learner-1 的偏好改成 20，再打开新线程。预测是否应该带过去今天的索引聊天；再切到 learner-2，看能否读到 20。
+
+<details class="course-answer">
+  <summary>展开参考推理</summary>
+  <p>新线程应该使用 learner-1 的 20 分钟设置，却不自动包含 today 的历史。learner-2 应获得自己的设置或默认值。若前者拿不到20，检查 Store namespace 与读取时机；若后者读到20，检查用户隔离；若新线程携带旧聊天，检查 thread_id 是否复用。</p>
+</details>
+
+偏好只有几个字段，很容易一次读出。但笔记有几百篇时，把全部内容加进上下文会重新制造噪声与开销。下一篇追问：[怎样只找出回答这次问题所需的证据](/ai-agent/langchain-06-rag/)。

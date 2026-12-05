@@ -1,77 +1,145 @@
 ---
-title: 'LangChain 01 · 为什么需要框架'
-description: '从一条复习建议出发，拆出模型适配边界，再理解 LangChain、createAgent 和 LangGraph 的分工。'
+title: 'LangChain 01 · 一次模型调用，为什么会长成一个框架'
+description: '从 LangChain 2022 年的可组合性目标出发，复现直接调用的边界，亲手推导模型适配层。'
 pubDate: '2026-12-05'
 type: 'guide'
 status: 'published'
-tags: ['LangChain', '框架设计', 'TypeScript']
+tags: ['LangChain', '技术演进', '框架设计']
 ---
 
-[课程目录与提示词](/ai-agent/langchain-course/)
+[课程总纲与本篇指令](/ai-agent/langchain-course/#01-框架设计思想)
 
-## 一条请求就够用
+## 一次调用已经能回答，为什么还会出现框架
 
-输入「数据库索引会加速查询，却会增加写入成本」，学习助手要生成一个五分钟的复习动作。第一版只要把笔记和任务发给模型，再显示回答。已经接好一家供应商，调用也只有一处时，直接使用供应商 SDK 就能完成需求。此时你主要需要确认超时怎么处理，以及模型回答放在哪里。
+先设想一个最小学习助手：把「索引加速查询，也增加写入成本」发给模型，请它出一道复习题，再把回答显示出来。一个供应商 SDK 加一个函数就能交付第一版。此时引入框架不会让题目自动更好，也不会让调用天然更便宜。
 
-## 第二个供应商让问题显形
+现在只改一句需求：「根据**我昨天写的笔记**出题。」模型回答了教科书知识，却漏掉笔记中的例外。先停一下：这是模型能力不够，还是笔记根本没有到达模型？如果请求里没有那份笔记，换框架也无法凭空补上。
 
-现在要切换供应商做对照。假设一个 SDK 将文本放在 `choices[0].message.content`，另一个返回若干内容块。复习助手如果直接读取这两种响应形状，页面和测试都要跟着改。先在自己的应用里定义一个小边界，让每个适配器负责把供应商响应转换成业务所需的文本。
+接下来必须有人完成这些动作：读出笔记、挑选相关内容、组织请求、调用模型、提取回答。模型调用从整个功能，变成了其中一步。**程序怎样组织这些步骤**，才是本篇要追的问题。
+
+## 2022 年：Harrison Chase 选择把零件做成可组合的接口
+
+LangChain 团队在 2023 年 4 月的回顾中给出了首版 Python 包的发布时间：**2022 年 10 月 24 日**。文章回顾的需求是将语言模型接到私人文档、API 和结构化数据；Harrison Chase 早期提出的方向是可组合组件与组合接口。首版由此围绕「模型怎样和其他东西一起工作」展开。[首版时间与早期目标：官方回顾](https://www.langchain.com/blog/announcing-our-10m-seed-round-led-by-benchmark)
+
+这里要区分两个问题。把笔记放进请求，解决的是**模型缺少资料**；让读笔记、组消息、调模型等步骤拥有明确接口，解决的是**应用越来越难改**。框架主要帮助组织后一个问题，并提供处理前一个问题所需的组件。它不会替开发者判断哪份资料可靠。
+
+历史上的首版接口与今天不同。下面用一个现代 TypeScript 教学案例重现这个设计压力，不复刻旧版的函数，也不把案例当成 Harrison 的真实开发经历。
+
+## 先试最直接的办法，看看它在哪儿坏掉
+
+假设业务页面直接读取 `response.choices[0].message.content`。接第一家服务很快。后来为了比较效果接入另一家，返回文本的位置变成 `response.content` 中的多个块。现在每个展示结果的地方都得知道供应商是谁。
+
+能不能加一个 `if`？当然可以。只有一个调用点时，这通常足够。真正的转折在于：出题页、复习页和摘要页都开始复制这个分支。下次接口变化，需要找到所有副本，确认修改一致。
+
+| 变化 | 字段散落在业务中 | 统一边界后 |
+| --- | --- | --- |
+| 供应商响应格式变化 | 每处消费响应的代码都要检查 | 适配器集中修改 |
+| 业务改成十分钟复习 | 可能与供应商分支混在一起 | 修改业务输入 |
+| 供应商超时 | 每个入口决定如何处理 | 错误仍须传出，由调用方处理 |
+| 新模型不支持某能力 | 业务直接失败 | 仍需能力检查；统一接口不会补齐能力 |
+
+因此这次选择很小：业务函数只要文本，让各个适配器负责读供应商的格式。先不加入 Agent，也不设计一个无所不包的抽象。
+
+## 把变化关进适配器
+
+预测下面三个结果：旧页面收到 B 会怎样；新入口换到 B 是否还要改；适配器抛超时会不会被框架式包装自动解决。
+
+[下载实验源码](/downloads/langchain-lessons.zip)，进入 `langchain-lessons`，执行 `npm ci`，再运行 `node src/framework.test.ts`。使用 Node.js 22.18 或更新版本。响应是固定夹具，不发网络请求。
 
 ```ts framework.test.ts
 import assert from "node:assert/strict";
 
-type StudyModel = (request: {
-  instruction: string;
-  note: string;
-}) => Promise<string>;
+const note = "索引加速查询，也增加写入成本";
+const responseA = { choices: [{ message: { content: "比较索引的读写代价" } }] };
+const responseB = { content: [{ type: "text", text: "解释新增记录为什么更慢" }] };
+
+// First version: application code assumes provider A's wire format.
+function oldPage(raw: unknown) {
+  return (raw as typeof responseA).choices[0].message.content;
+}
+assert.equal(oldPage(responseA), "比较索引的读写代价");
+assert.throws(() => oldPage(responseB), TypeError);
+
+type StudyModel = (input: { instruction: string; note: string }) => Promise<string>;
+const adapterA: StudyModel = async (input) => {
+  assert.equal(input.note, note);
+  assert.match(input.instruction, /五分钟/);
+  return responseA.choices[0].message.content;
+};
+const adapterB: StudyModel = async () => responseB.content.map((part) => part.text).join("");
 
 function makeReview(model: StudyModel) {
-  return (note: string) =>
-    model({ instruction: "给出一个五分钟的复习动作", note });
+  return (text: string) => model({ instruction: "给出一个五分钟复习动作", note: text });
 }
+assert.equal(await makeReview(adapterA)(note), "比较索引的读写代价");
+assert.equal(await makeReview(adapterB)(note), "解释新增记录为什么更慢");
+await assert.rejects(makeReview(async () => { throw new Error("timeout"); })(note), /timeout/);
 
-const note = "数据库索引会加速查询，却会增加写入成本";
-const modelA: StudyModel = async ({ note }) => {
-  const response = { choices: [{ message: { content: "比较有无索引时的写入成本" } }] };
-  assert.match(note, /写入成本/);
-  return response.choices[0].message.content;
-};
-const modelB: StudyModel = async ({ instruction }) => {
-  const response = { content: [{ type: "text", text: "解释索引为什么会拖慢写入" }] };
-  assert.match(instruction, /五分钟/);
-  return response.content.map((block) => block.text).join("");
-};
-
-assert.equal(await makeReview(modelA)(note), "比较有无索引时的写入成本");
-assert.equal(await makeReview(modelB)(note), "解释索引为什么会拖慢写入");
+console.log("old parser: rejected B; adapters: A/B passed; timeout: propagated");
 ```
 
-这两个响应是模拟数据。将代码保存为 `framework.test.ts`，用支持 TypeScript 类型擦除的 Node.js 22.18 或更新版本执行 `node framework.test.ts`。两条断言比较的是各自预设的结果，模型的答案可以不同，业务入口始终是同一个。
+输出是 `old parser: rejected B; adapters: A/B passed; timeout: propagated`。第一次失败来自业务代码依赖了 A 的字段；改造后 `makeReview` 不再知道响应长什么样。超时仍会传给上层，提醒我们抽象减少了协议耦合，并没有消灭失败。
 
-## LangChain 把这个边界扩展到聊天模型
+注意两家适配器返回的答案不同。测试检查的是入口契约稳定，不是模型质量相同。如果要选出更好的模型，需要同一组问题和质量标准，这会在第 08 篇展开。
 
-自己写的 `StudyModel` 只认识一条指令、一段笔记和一段输出。聊天应用很快会加入历史对话、工具请求以及分段输出。LangChain 将角色与内容组织成消息，提供统一的聊天模型调用方式，并将模型返回值表示为 `AIMessage`。这样，供应商集成负责适配协议，应用可以围绕 `invoke(messages)` 组织业务。
+适配器还有一个更有用的组合方式。下面是局部片段，沿用上面的 `makeReview` 与 `StudyModel`，让读笔记与调模型分别可替换：
 
-通用方法能统一调用形状。模型是否支持工具调用、结构化输出或某类多模态输入，仍取决于选用的模型和集成。更换模型后，从同一组笔记开始回归，逐项比较输出是否合格、延迟是否可接受。 [官方 Models 文档](https://docs.langchain.com/oss/javascript/langchain/models)
+```ts
+const fromNotebook = (readNote: (id: string) => Promise<string>, model: StudyModel) =>
+  async (id: string) => makeReview(model)(await readNote(id));
+```
+
+如果只是把 Prompt 写得更长，缺失的私人笔记依然不会自动出现。这个组合入口明确规定先读取资料，再交给模型；更换笔记存储只需换 `readNote`，更换供应商只需换 `model`。到这里，组件可组合才真正落到了数据流上。
+
+## LangChain 把这个边界推进到消息
+
+自定义的 `StudyModel` 只够处理一条指令和一段笔记。接下来出现多轮对话、工具请求和流式片段，单个字符串就表达不全了。今天的 LangChain 模型层使用消息作为输入，`invoke` 返回 `AIMessage`，集成包负责连接具体供应商。[现行 JS/TS 模型接口](https://docs.langchain.com/oss/javascript/langchain/models)
+
+下面文件只导出函数；执行返回的函数时会调用传入的模型，是否联网取决于该模型实现。调用方负责配置模型：
+
+```ts model-boundary.ts
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+
+export function makeLangChainReview(model: BaseChatModel) {
+  return async (note: string) => {
+    const answer = await model.invoke([
+      { role: "system", content: "根据笔记给出一个五分钟复习动作。" },
+      { role: "user", content: note },
+    ]);
+    return answer.text;
+  };
+}
+```
+
+原来 `instruction` 对应系统消息，`note` 对应用户消息；适配器原来负责的返回格式处理交给模型集成，应用从返回消息读取文本。消息还可以包含工具调用等信息，所以这里只提取文本是本篇业务的选择，不是说返回对象只包含文本。
 
 <figure>
-  <img src="/images/langchain-course/framework.png" width="1260" height="486" loading="lazy" alt="复习功能通过统一聊天模型接口调用供应商 A 或 B，两边都返回 AIMessage" />
-  <figcaption>应用只调用一套模型接口。两个适配器各自处理供应商的响应格式。手机上可横向滑动查看。</figcaption>
+  <img src="/images/langchain-course/framework.png" width="1260" height="486" loading="lazy" alt="同一复习入口把消息交给聊天模型接口，供应商适配器将返回值转成 AIMessage" />
+  <figcaption>向右传的是同一业务请求，返回时经过供应商适配层。更换集成后，仍要检查新模型支持哪些能力以及回答质量。</figcaption>
 </figure>
 
-## 用需求决定引入哪一层
+## 结果：哪些重复代码消失了，哪些责任还在
 
-| 需求 | 可以从哪里开始 |
-| --- | --- |
-| 一家供应商，一次请求，直接显示答案 | 供应商 SDK |
-| 多个模型共用同一套消息和调用方式 | LangChain 模型层 |
-| 模型需要决定是否查笔记，并根据结果继续回答 | `createAgent` 的模型与工具循环 |
-| 需要自定义节点、条件路由及节点之间的执行状态 | 显式编排 LangGraph 工作流 |
+现在增加摘要功能可以复用模型边界，也可以独立替换笔记读取方式。代价是学习框架的消息类型、跟进依赖版本，并理解抽象没有覆盖的供应商差异。只有一条稳定请求时，自建小适配器甚至直接用 SDK 都可能更合适。
 
-`createAgent` 运行在 LangGraph 之上。选用它时，你配置模型、工具和行为钩子。直接使用 LangGraph 时，你可以定义状态、节点与执行边。 [LangChain 概览](https://docs.langchain.com/oss/javascript/langchain/overview) · [Agents](https://docs.langchain.com/oss/javascript/langchain/agents) · [LangGraph 概览](https://docs.langchain.com/oss/javascript/langgraph/overview)
+需求继续增长时，按真正遇到的问题选择下一层：
 
-## 练习
+| 当前问题 | 可用起点 | 引入后需要理解的东西 |
+| --- | --- | --- |
+| 一次请求，已选好供应商 | 供应商 SDK | 原生响应和异常 |
+| 多处功能共用消息、模型调用 | LangChain 模型层 | 消息与能力边界 |
+| 下一步取决于模型读到的结果 | createAgent | 模型与工具的循环、终止条件 |
+| 某些步骤必须按规定顺序发生 | LangGraph | 节点、状态、条件边 |
 
-给 `makeReview` 增加第三个测试模型，让它抛出一个超时错误。验收条件是两条现有断言继续通过，超时可被调用方捕获，且原始笔记不会被改写。
+`createAgent` 是当前课程的 Agent 入口，运行在 LangGraph 之上；这张表描述今天的选择，不是 2022 年的功能清单。[当前 LangChain 定位](https://docs.langchain.com/oss/javascript/langchain/overview)
 
-当页面要分别显示「标题」「预计分钟数」和「复习动作」时，一段文本已经不够。下一篇从一次解析失败切入。 [第 02 篇](/ai-agent/langchain-02-models/)
+## 动手判断，而不是背四个名字
+
+需求只有「把一句话翻译成英文」，供应商已固定，也没有外部动作。你会选择哪一层？随后需求变成「先检查私人词汇本，必要时查询词典，再决定是否重写」，原选择在哪一步开始不够？
+
+<details class="course-answer">
+  <summary>展开参考推理</summary>
+  <p>第一种需求直接调用 SDK 即可。第二种需求首先需要读取数据和组织上下文；如果每次都固定查两处，普通函数编排仍然够用。只有下一步需要根据结果动态选择时，Agent 循环才是值得评估的方案。需求复杂了，不等于必须立即上最复杂的框架。</p>
+</details>
+
+现在业务又加了一条要求：复习卡片要分别显示标题、分钟数和动作。适配器保证返回字符串，却没保证字符串能被页面解析。下一篇从这个新的失败继续：[为什么「请输出 JSON」仍然会让页面出错](/ai-agent/langchain-02-models/)。

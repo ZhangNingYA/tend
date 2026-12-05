@@ -1,35 +1,67 @@
 ---
-title: 'LangChain 02 · 从模型文本到可靠数据'
-description: '用 Messages、Prompt、Zod 和 Streaming 处理模型交互中的格式变化。'
+title: 'LangChain 02 · 为什么合法 JSON 仍然会让页面出错'
+description: '从格式漂移追到 JSON mode 与 Structured Outputs，逐步区分输入、结构、语义和流式预览。'
 pubDate: '2026-12-05'
 type: 'guide'
 status: 'published'
-tags: ['LangChain', 'Models', 'Messages', 'Structured Output']
+tags: ['LangChain', '技术演进', 'Structured Output']
 ---
 
 import CourseSchemaDemo from "../../components/CourseSchemaDemo.astro";
 
-[课程目录与提示词](/ai-agent/langchain-course/)
+[课程总纲与本篇指令](/ai-agent/langchain-course/#02-模型交互层)
 
-## 格式漂移让页面失效
+## 昨天还能显示，今天分钟数变成了 NaN
 
-页面原先按冒号拆分「标题：索引复习」和「耗时：5」。第二次回答加了 Markdown，第三次把耗时写成了「约五分钟」。模型都表达了同一个意思，页面却拿不到可以相加的分钟数。现在需要定义字段、类型以及数据不合格时的行为。
+第 01 篇把供应商差异关进适配器后，业务稳定拿到了字符串。于是我们做出一张复习卡片：标题一行、动作一行、分钟数一个数字。第一条响应是「耗时：5」，按冒号拆分就成功了。第二条变成「预计需要五分钟」，同样的解析函数返回 `NaN`。
 
-## 用消息保留输入的角色
+这次供应商没换，接口也没报错。失败来自更深一层：**人认为等价的表达，程序未必能按同一个契约消费**。
 
-系统消息说明任务和规则，用户消息携带本次笔记。聊天记录中的助手消息属于模型之前给出的回答。把这些内容作为消息传给模型，应用就能保留它们之间的关系。通过模型集成调用时，`invoke` 会返回一条 `AIMessage`，其中还可以包含工具调用和使用量等元数据。 [Messages](https://docs.langchain.com/oss/javascript/langchain/messages) · [Models](https://docs.langchain.com/oss/javascript/langchain/models)
+最先想到的修补是加强提示：「必须用 JSON」。这确实能减少很多格式变化。但看看这个对象：`{"title":"索引","minutes":"5","action":"解释写入成本"}`。它是合法 JSON，`JSON.parse` 会成功；`minutes` 却是字符串，直接做加法可能得到 `"55"`。语法和业务类型是两道不同的门。
+
+## 两次发布，对应两次不同的失败
+
+**2023 年 11 月 6 日，OpenAI 发布 JSON mode**，让开发者可以要求模型返回合法 JSON。它主要回应语法稳定性的问题。**2024 年 8 月 6 日，OpenAI 发布 Structured Outputs**，进一步按开发者给出的 schema 约束结构。后者的发布说明明确区分：合法 JSON 不保证符合指定字段和类型。[JSON mode 发布公告](https://openai.com/index/new-models-and-developer-products-announced-at-devday/) · [Structured Outputs 发布公告](https://openai.com/index/introducing-structured-outputs-in-the-api/)
+
+其中一种关键做法是约束解码：生成过程中根据 schema 限制可接受的后续 token，让不合规则的结构更难被生成。这里没有声称它能判断「索引一定加速所有查询」这样的句子是否真实。供应商的结构化能力也有支持范围，拒绝、截断和传输失败仍然可能发生。
+
+这是供应商能力的演进。LangChain 的 `withStructuredOutput` 是今天使用相关能力的统一入口之一，具体机制取决于模型集成；不能把这个方法名当成 Structured Outputs 的历史发明。[当前结构化输出文档](https://docs.langchain.com/oss/javascript/langchain/structured-output)
+
+## 先定义成功，再决定让哪一层保证它
+
+我们的卡片需要三个字段：非空标题、1 到 30 的整数分钟、非空复习动作。现在有三个可以明确放置检查的位置：
+
+| 阶段 | 本例数据 | 为什么放在这里 |
+| --- | --- | --- |
+| 发请求前 | 去除空白后的笔记 | 空输入不用浪费模型调用 |
+| 生成过程中 | 按 Review schema 生成 | 降低得到坏结构的概率 |
+| 进入页面前 | 校验 title / minutes / action | 所有来源都必须满足业务契约，包括模拟数据与缓存 |
+
+先预测：数字 `5`、字符串 `"5"`、数字 `0`、缺少字段，分别应该出现什么卡片？再操作下面的实验。这里模拟的是本地校验规则，没有请求模型。
 
 <CourseSchemaDemo />
 
-## 把 Prompt 和结果契约写进代码
+如果字符串被悄悄转换成数字，我们可能掩盖上游契约变化。因此这一版明确拒绝字符串。是否允许转换是产品决定，应写成显式规则，而不是在错误发生后随手补默认值。
 
-这里用 `ChatPromptTemplate` 填入笔记变量，模型和参数通过环境变量指定。`withStructuredOutput` 让支持该能力的模型按 Zod schema 返回对象，额外的 `parse` 保证进入应用的是经过本地校验的数据。模拟分支绕过模型，专门验证空输入和缺字段的行为。
+## Prompt 为什么还需要消息结构
 
-在独立的 ESM 目录中安装 `@langchain/core@1 @langchain/openai@1 zod@4`，将下面代码保存为 `review.ts`。用 Node.js 22.18 或更新版本运行 `node review.ts` 可以执行离线断言。真实请求使用 `node review.ts --live`，需配置 `OPENAI_API_KEY` 和支持结构化输出的 `OPENAI_MODEL`。
+把 schema 定下来，还需要把本次资料交给模型。`ChatPromptTemplate` 在这里负责填变量，不保存历史，也不会自行调用模型。填入「索引会增加写入成本」后，得到两条消息：
+
+```text
+system → 根据笔记提出一条复习动作，耗时为 1 至 30 分钟的整数。
+human  → 索引会增加写入成本
+```
+
+系统消息表达稳定任务，用户消息携带这次笔记。LangChain 中 `human` 对应用户消息；聊天模型返回 `AIMessage`。把角色分开使信息来源可表达，但它不是一套保证模型绝不受错误指令影响的安全机制。[Messages](https://docs.langchain.com/oss/javascript/langchain/messages)
+
+## 把三道检查接成同一个函数
+
+在[实验源码](/downloads/langchain-lessons.zip)目录安装依赖后运行 `node src/review.ts`。先看 `makeReview` 的三行：验证输入、填消息、验证结果。真实模型和测试替身都经过它，因此测试能说明空输入究竟有没有触发请求。
 
 ```ts review.ts
 import assert from "node:assert/strict";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
+import type { BaseMessage } from "@langchain/core/messages";
 import { ChatOpenAI } from "@langchain/openai";
 import { z } from "zod";
 
@@ -38,43 +70,112 @@ const Review = z.object({
   minutes: z.number().int().min(1).max(30),
   action: z.string().min(1),
 });
-
 const prompt = ChatPromptTemplate.fromMessages([
-  ["system", "根据笔记提出一条复习动作。耗时须为 1 至 30 分钟的整数。"],
+  ["system", "根据笔记提出一条复习动作，耗时为 1 至 30 分钟的整数。"],
   ["human", "{note}"],
 ]);
+type Generate = (messages: BaseMessage[]) => Promise<unknown>;
+async function makeReview(note: string, generate: Generate) {
+  const input = z.string().trim().min(1).parse(note);
+  const messages = await prompt.formatMessages({ note: input });
+  return Review.parse(await generate(messages));
+}
 
 if (process.argv.includes("--live")) {
   if (!process.env.OPENAI_MODEL) throw new Error("Set OPENAI_MODEL");
-  const model = new ChatOpenAI({ model: process.env.OPENAI_MODEL });
-  const note = z.string().trim().min(1).parse("索引加速查询，也会增加写入成本");
-  const messages = await prompt.formatMessages({ note });
-  const raw = await model.withStructuredOutput(Review).invoke(messages);
-  console.log(Review.parse(raw));
+  const output = new ChatOpenAI({ model: process.env.OPENAI_MODEL, maxRetries: 0 }).withStructuredOutput(Review);
+  console.log(await makeReview("索引会增加写入成本", (messages) => output.invoke(messages)));
 } else {
-  const messages = await prompt.formatMessages({ note: "索引增加写入成本" });
-  assert.equal(messages.at(-1)?.content, "索引增加写入成本");
-  assert.equal(z.string().trim().min(1).safeParse(" ").success, false);
-  assert.equal(Review.safeParse({ title: "索引", action: "对比写入成本" }).success, false);
-  assert.equal(Review.parse({ title: "索引", minutes: 5, action: "对比写入成本" }).minutes, 5);
+  const oldMinutes = (text: string) => Number(text.split("耗时：")[1]);
+  assert.equal(oldMinutes("耗时：5"), 5);
+  assert.equal(Number.isNaN(oldMinutes("预计需要五分钟")), true);
+  const validJSON = JSON.parse('{"title":"索引","minutes":"5","action":"解释写入成本"}');
+  assert.equal(Review.safeParse(validJSON).success, false);
+
+  let calls = 0;
+  const generate: Generate = async (messages) => {
+    calls++;
+    assert.equal(messages.at(-1)?.content, "索引会增加写入成本");
+    return { title: "索引", minutes: 5, action: "解释写入成本" };
+  };
+  await assert.rejects(makeReview(" ", generate));
+  assert.equal(calls, 0);
+  assert.equal((await makeReview("索引会增加写入成本", generate)).minutes, 5);
+  await assert.rejects(makeReview("笔记", async () => ({ title: "索引", action: "解释" })));
+  await assert.rejects(makeReview("笔记", async () => ({ title: "索引", minutes: 0, action: "解释" })));
+  console.log("text parser failed; JSON != schema; empty input made 0 calls; valid card passed");
 }
 ```
 
-如果模型拒绝回答、返回不合格数据或不支持这类输出，调用可能抛错。应用可以提示重试或给出可读的错误。把错误吞掉再填默认分钟数，会让一个失败的请求看起来已经成功。Agent 层也有 `responseFormat` 和 `structuredResponse`，适用于经过工具调用后再组装最终结果。 [Structured output](https://docs.langchain.com/oss/javascript/langchain/structured-output)
+离线输出会说明旧解析器失败、合法 JSON 未必符合 schema、空输入触发零次调用，以及有效卡片通过。最后两条拒绝断言模拟缺字段与越界分钟。它们验证的是程序边界，无法验证真实模型在一百次运行中会生成多少次好答案。
 
-## 流式文本和最终对象什么时候可用
+配置 `OPENAI_API_KEY` 和支持结构化输出的 `OPENAI_MODEL` 后，可执行 `node --env-file=.env src/review.ts --live`。供应商错误应让调用失败，由界面提供重试；当前示例没有隐式补字段或自动重试。
 
-沿用上节的 `model` 和 `messages`，普通文本预览可以在 `for await (const chunk of await model.stream(messages))` 循环中读取 `chunk.text`。一个分片可能只包含半个词。用户可以边看边读，业务提交仍应等待生成结束并完成 schema 校验。如果同时需要预览和对象，先明确是否允许额外调用，或在所用集成支持时聚合同一条流再做最终校验。 [Streaming](https://docs.langchain.com/oss/javascript/langchain/streaming)
+## 新问题：等完整对象回来太慢，能先显示一部分吗
 
-## 练习
+可以先显示文本，但「看到了一部分」和「拿到了可提交对象」要分开。假设屏幕只收到 `{"minutes":`，这既不是完整 JSON，也没通过业务校验。过早启用保存按钮，就把延迟问题变成了数据错误。
 
-| 时刻 | 预览区 | 业务对象 |
+下面的独立实验观察普通文本流的状态。运行 `node src/streaming.ts`；带 `--live` 则使用 `model.stream` 获取真实文本片段。它不与前一个结构化请求同时运行，也不会假装将普通文本自动变成 `Review` 对象。
+
+```ts streaming.ts
+import assert from "node:assert/strict";
+import { ChatOpenAI } from "@langchain/openai";
+
+type Preview = { status: "pending" | "complete" | "failed"; text: string };
+async function consume(chunks: AsyncIterable<string>, show: (state: Preview) => void) {
+  let text = "";
+  show({ status: "pending", text });
+  try {
+    for await (const chunk of chunks) {
+      text += chunk;
+      show({ status: "pending", text });
+    }
+    show({ status: "complete", text });
+  } catch (error) {
+    show({ status: "failed", text });
+    throw error;
+  }
+}
+async function* fixedChunks(fail = false) {
+  yield "索引会";
+  if (fail) throw new Error("connection lost");
+  yield "增加写入成本";
+}
+if (process.argv.includes("--live")) {
+  if (!process.env.OPENAI_MODEL) throw new Error("Set OPENAI_MODEL");
+  const model = new ChatOpenAI({ model: process.env.OPENAI_MODEL, maxRetries: 0 });
+  async function* textChunks() {
+    for await (const chunk of await model.stream("一句话解释索引的写入成本")) yield chunk.text;
+  }
+  await consume(textChunks(), console.log);
+} else {
+  const frames: Preview[] = [];
+  await consume(fixedChunks(), (frame) => frames.push(frame));
+  assert.deepEqual(frames.at(-1), { status: "complete", text: "索引会增加写入成本" });
+  const failed: Preview[] = [];
+  await assert.rejects(consume(fixedChunks(true), (frame) => failed.push(frame)), /connection lost/);
+  assert.deepEqual(failed.at(-1), { status: "failed", text: "索引会" });
+  console.log("stream: partial text retained; complete and failed states distinguished");
+}
+```
+
+| 事件 | 页面可以做什么 | 不能由此推出什么 |
 | --- | --- | --- |
-| 第一个文本分片到达 | 可以显示已收到的文字 | 字段可能不完整 |
-| 仍在生成 | 持续追加分片 | 继续等待 |
-| 生成结束并通过 schema | 完整回答 | 可以提交与保存 |
-| 拒绝或校验失败 | 展示错误与重试入口 | 本次不提交 |
+| 收到「索引会」 | 更新预览 | 后面的内容一定成功生成 |
+| 正常结束 | 标记文本完成 | 文本是经过 schema 校验的业务对象 |
+| 连接中断 | 保留已收到文字并显示失败 | 将残缺文字当作完整回答提交 |
 
-给 `minutes` 分别传入字符串 `"5"`、数字 `0` 和数字 `5`。验收时只有最后一个通过。再用一份空白笔记确认输入校验发生在发请求之前。
+同一条流若要产生最终业务对象，需采用集成支持的结构化流式能力，或者聚合完整结果后解析与校验，并处理拒绝和截断。这是下一层集成选择，不能只靠把 `invoke` 改成 `stream` 完成。[Streaming](https://docs.langchain.com/oss/javascript/langchain/streaming)
 
-现在页面能稳定读取分钟数了。下一步是让助手自己读取本地笔记，并用查到的内容生成计划。 [第 03 篇](/ai-agent/langchain-03-agent-loop/)
+## 结果可靠了一层，还差哪一层
+
+现在卡片不再因为「五分钟」这种表达而悄悄损坏。新增的成本是 schema、失败 UI 和测试。即使全部通过，模型仍然可能生成「索引没有写入成本」这样结构完全正确的错误内容。
+
+练习：把生成器返回值改为一个结构合法、内容错误的对象。预测 `makeReview` 会接受还是拒绝，再运行验证。随后把输入改为空白，确认生成器调用次数仍为零。
+
+<details class="course-answer">
+  <summary>展开参考解释</summary>
+  <p>结构合法的错误内容会被接受，因为 schema 没有包含事实判断器。可以核对证据、使用特定业务规则或人工评估来补充内容质量检查。空输入会在生成器之前失败，说明输入验证与输出验证保护的是两处不同边界。</p>
+</details>
+
+还有一个更基础的问题：当用户只说「根据我的笔记」，请求里仍没有笔记。下一篇让助手获得查询能力，并追问为什么查询结果回来以后还要再调用模型：[工具如何进入循环](/ai-agent/langchain-03-agent-loop/)。

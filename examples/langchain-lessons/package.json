@@ -1,0 +1,20 @@
+{
+  "name": "tend-langchain-lessons",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node run-tests.mjs"
+  },
+  "dependencies": {
+    "langchain": "1.6.10",
+    "@langchain/core": "1.5.2",
+    "@langchain/langgraph": "1.7.7",
+    "@langchain/openai": "1.8.6",
+    "@langchain/textsplitters": "1.0.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": { "typescript": "5.9.3", "@types/node": "22.20.7" }
+}

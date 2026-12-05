@@ -1,0 +1,31 @@
+---
+const cases = [
+  { id: 'query', label: '查询词不合适', query: '新行变慢', evidence: '[]', answer: '请补充笔记', diagnosis: '先看工具参数与召回。当前演示编码未覆盖这种表达；观察改写是否改善召回。' },
+  { id: 'evidence', label: '证据只有同一主题', query: '索引', evidence: 'db-1：本周学习了数据库索引。', answer: '索引使写入变慢', diagnosis: '查到了同一主题，却没有成本机制。补资料或请求澄清，不能把主题相似当支持结论。' },
+  { id: 'generation', label: '结论与证据相反', query: '索引写入', evidence: 'db-1：插入时维护索引，会增加写入成本。', answer: '索引从不增加写入成本 [db-1]', diagnosis: '检索与来源ID有效，生成内容错误。来源匹配评分可能通过，需要内容核查。' },
+];
+---
+<section class="course-demo" data-trace-demo aria-label="失败轨迹诊断实验">
+  <strong class="demo-title">同样是答错，先改哪一层</strong>
+  <p class="demo-intro">三条教学模拟轨迹，未连接 LangSmith。先读参数、证据和回答，再展开诊断。</p>
+  <div class="demo-controls"><label>失败场景<select data-trace-case>{cases.map((item) => <option value={item.id}>{item.label}</option>)}</select></label></div>
+  {cases.map((item,index) => <div data-trace-panel={item.id} hidden={index !== 0}>
+    <ol>
+      <li><strong>Query</strong><p>{item.query}</p></li>
+      <li><strong>Evidence</strong><p>{item.evidence}</p></li>
+      <li><strong>Answer</strong><p>{item.answer}</p></li>
+    </ol>
+    <details class="course-answer"><summary>查看诊断</summary><p>{item.diagnosis}</p></details>
+  </div>)}
+</section>
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-trace-demo]')) {
+    const select = root.querySelector<HTMLSelectElement>('[data-trace-case]')!;
+    select.addEventListener('change', () => {
+      for (const panel of root.querySelectorAll<HTMLElement>('[data-trace-panel]')) {
+        panel.hidden = panel.dataset.tracePanel !== select.value;
+        panel.querySelector('details')!.open = false;
+      }
+    });
+  }
+</script>

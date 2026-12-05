@@ -1,88 +1,152 @@
 ---
-title: 'LangChain 03 · 工具怎样进入 Agent 循环'
-description: '用一个只读笔记工具跟踪 Tool Calling，理解 createAgent 接管了哪些步骤。'
+title: 'LangChain 03 · 查完以后，为什么还要再问一次模型'
+description: '从固定查询的失败到 ReAct 与函数调用，运行两条真实 Agent 轨迹理解观察怎样推动下一步。'
 pubDate: '2026-12-05'
 type: 'guide'
 status: 'published'
-tags: ['LangChain', 'Tool Calling', 'createAgent']
+tags: ['LangChain', 'ReAct', 'Tool Calling']
 ---
 
 import CourseAgentLoop from "../../components/CourseAgentLoop.astro";
 
-[课程目录与提示词](/ai-agent/langchain-course/)
+[课程总纲与本篇指令](/ai-agent/langchain-course/#03-agent-核心机制)
 
-## 模型答不出尚未收到的笔记
+## 查一次再回答，哪里需要 Agent
 
-用户问「根据我的数据库笔记，给我一个五分钟复习题」。如果消息里只有这句话，模型只能依赖已有知识，无法知道笔记里强调的是查询与写入的权衡。应用已经能通过关键词查笔记，接下来要让模型请求这项能力。
+学习助手收到「根据我的数据库笔记出题」。一个普通函数就可以先查笔记，再把正文交给模型生成复习卡片。这条固定流程已经解决了模型看不到私人资料的问题。先记住这条基线：有外部数据，不代表必须使用 Agent。
 
-## 为查询定义契约
+新问题发生在查询结果回来以后。用户说「新增记录为什么慢」，标题检索拿着完整词组去查，返回 `[]`。我们需要根据这个观察换成「数据库」或「索引」再试。以后还可能需要换工具，而不只是换关键词。
 
-工具描述告诉模型何时发起查询。Zod 定义参数形状，工具实现决定它实际能读到什么。空结果也应该有明确的表示，让模型知道一次查询已经完成但没有匹配项。
+此时选择有两种：应用把所有回退规则写进分支；或者让模型看到工具结果，再决定下一步。前者适合可枚举的流程，后者更灵活，但会带来更多调用、错误选择和循环终止问题。
 
-将代码保存为 `agent.ts`。在 ESM 目录安装 `langchain@1 @langchain/core@1 @langchain/openai@1 zod@4`。`node agent.ts` 运行只读工具断言，`node agent.ts --live` 使用已配置的 `OPENAI_API_KEY` 和支持工具调用的 `OPENAI_MODEL` 运行真实 Agent。
+## 2022 年：ReAct 把外部观察放回决策过程
+
+**2022 年 10 月 6 日，Shunyu Yao 等人提交 ReAct 论文第一版**。论文讨论将推理与行动交错进行：动作取得外部观察，观察再影响后续决策。作者在问答、事实核验和交互任务中评估这种做法，并报告了特定实验中的改进。[ReAct 论文与版本记录](https://arxiv.org/abs/2210.03629)
+
+对我们的案例，关键变化不是让模型一次写出更长的计划，而是允许它先查，再依据结果修改后续动作。没有资料时继续“想”并不能产生私人笔记；实际查询提供了之前不存在的信息。
+
+现代工具调用不要求展示模型的隐式思维过程。本课观察可记录的请求、参数和结果即可。也不要把 ReAct 论文的方法，等同于某一家供应商的函数调用协议。
+
+## 2023 年：函数调用让「我要查询」有了可接线的形状
+
+**2023 年 6 月 13 日，OpenAI 发布 function calling**：开发者提供函数描述，模型可以输出函数名称和 JSON 参数，应用再据此调用外部能力。它降低的是意图与参数的对接成本；函数仍由应用执行。[官方发布公告](https://openai.com/index/function-calling-and-other-api-updates/)
+
+假设模型输出 `find_notes({ keyword: "数据库" })`。这时数据库没有因为这段文本而自动被访问。程序必须找到真正的查询函数，验证参数，执行，再把结果作为工具消息送回。工具定义包括三个部分：
+
+| 部分 | 给谁用 | 对本例的作用 |
+| --- | --- | --- |
+| name / description | 模型与分派器 | 说明何时查、用哪个名称请求 |
+| schema | 模型与应用校验 | keyword 必须为非空字符串 |
+| 函数实现 | 应用运行时 | 实际读取允许访问的笔记 |
+
+模型不需要也不应该拿到数据库凭证。工具实现可以捕获后端已确认的用户身份，再限定访问范围。[当前 Tools 文档](https://docs.langchain.com/oss/javascript/langchain/tools)
+
+## 一轮循环中，究竟是谁在运行
+
+先预测：工具返回 `[]` 以后，能否立即断定整个 Agent 失败？再点下一步，观察哪个参与者有机会看到这个结果。
+
+<CourseAgentLoop />
+
+调用 ID `call_1` 连接两端：助手消息中的工具请求，以及 `ToolMessage` 的 `tool_call_id`。一次提出两个查询时，单靠返回顺序不够表达对应关系，这个 ID 就有了作用。
+
+如果手写最小循环，核心职责大致如下。这里是伪代码，只说明控制流；真实实现还需验证工具名、异常、预算和多个调用：
+
+```text
+把工具定义提供给模型
+循环：
+  answer = 调用模型(已有消息)
+  追加 answer
+  如果 answer 没有工具请求：结束
+  对每个工具请求：
+    验证并执行对应函数
+    追加 ToolMessage(结果, 原调用ID)
+```
+
+注意最后一行之后没有结束，而是回到模型调用。因为模型需要读到新证据，才能判断是否足够、是否换关键词，或生成最终回答。`createAgent` 封装的正是这类循环及其运行时接线。[当前 Agents 文档](https://docs.langchain.com/oss/javascript/langchain/agents)
+
+## 实验：一次命中，与查空后重试
+
+在[实验源码](/downloads/langchain-lessons.zip)中执行 `node src/agent.ts`。这次离线测试运行真实 `createAgent` 和工具函数；只有模型的选择是预设的。先预测两条路径各需要几次模型调用。
 
 ```ts agent.ts
 import assert from "node:assert/strict";
-import { createAgent, tool } from "langchain";
+import { createAgent, FakeToolCallingModel, tool, AIMessage, ToolMessage } from "langchain";
 import { ChatOpenAI } from "@langchain/openai";
 import { z } from "zod";
 
-const notes = [{ id: "db-1", title: "数据库索引", text: "加速查询，同时提高写入成本" }];
-const findNotes = tool(
-  ({ keyword }) => JSON.stringify(notes.filter((note) => note.title.includes(keyword))),
-  {
-    name: "find_notes",
-    description: "按关键词查询个人笔记标题。没有匹配时返回空数组。",
-    schema: z.object({ keyword: z.string().trim().min(1) }),
-  },
-);
+const notes = [{ id: "db-1", title: "数据库索引", text: "索引加速查询，同时提高写入成本" }];
+const executed: string[] = [];
+const findNotes = tool(({ keyword }) => {
+  executed.push(keyword);
+  return JSON.stringify(notes.filter((note) => note.title.includes(keyword)));
+}, {
+  name: "find_notes",
+  description: "按关键词查当前用户笔记标题；未命中返回空数组，可换更短关键词。",
+  schema: z.object({ keyword: z.string().trim().min(1) }),
+});
+const input = { messages: [{ role: "user" as const, content: "根据数据库笔记，给我一个五分钟复习题" }] };
 
 if (process.argv.includes("--live")) {
   if (!process.env.OPENAI_MODEL) throw new Error("Set OPENAI_MODEL");
   const agent = createAgent({
-    model: new ChatOpenAI({ model: process.env.OPENAI_MODEL }),
-    tools: [findNotes],
-    systemPrompt: "涉及个人笔记时先查笔记，只有找到记录时才引用它。",
+    model: new ChatOpenAI({ model: process.env.OPENAI_MODEL }), tools: [findNotes],
+    systemPrompt: "先查个人笔记；最多尝试两种关键词。没有证据时请用户补充，不编造来源。",
   });
-  const result = await agent.invoke({
-    messages: [{ role: "user", content: "根据数据库笔记，给我一个五分钟复习题。" }],
-  });
-  for (const message of result.messages) {
-    console.log({
-      type: message.type,
-      content: message.content,
-      toolCalls: "tool_calls" in message ? message.tool_calls : undefined,
-      toolCallId: "tool_call_id" in message ? message.tool_call_id : undefined,
-    });
-  }
+  const result = await agent.invoke(input, { recursionLimit: 20 });
+  for (const message of result.messages) console.log(message.toDict());
 } else {
-  assert.deepEqual(JSON.parse(await findNotes.invoke({ keyword: "缓存" })), []);
-  assert.equal(JSON.parse(await findNotes.invoke({ keyword: "数据库" }))[0].id, "db-1");
+  for (const keywords of [["数据库"], ["新增记录", "数据库"]]) {
+    executed.length = 0;
+    const scripted = keywords.map((keyword, i) => [{
+      name: "find_notes", args: { keyword }, id: `call_${i + 1}`,
+    }]);
+    const agent = createAgent({
+      model: new FakeToolCallingModel({ toolCalls: [...scripted, []] }), tools: [findNotes],
+    });
+    const result = await agent.invoke(input, { recursionLimit: 20 });
+    const tools = result.messages.filter(ToolMessage.isInstance);
+    const models = result.messages.filter(AIMessage.isInstance);
+    assert.deepEqual(executed, keywords);
+    assert.equal(models.length, keywords.length + 1);
+    assert.deepEqual(tools.map((message) => message.tool_call_id), keywords.map((_, i) => `call_${i + 1}`));
+    if (keywords.length === 2) assert.equal(tools[0].content, "[]");
+    assert.match(String(tools.at(-1)?.content), /db-1/);
+    // The fake model echoes accumulated input: evidence reached the second/third call.
+    assert.match(String(result.messages.at(-1)?.content), /db-1/);
+    console.log({ keywords, toolCalls: tools.length, modelCalls: models.length, source: "db-1" });
+  }
 }
 ```
 
-## 看一次完整调用
+实际结果如下。最后一次模型调用没有发起新工具请求，正常路径结束。
 
-<CourseAgentLoop />
+| 路径 | 工具结果 | 工具执行次数 | 模型调用次数 |
+| --- | --- | --- | --- |
+| 数据库 | db-1 | 1 | 2 |
+| 新增记录 → 数据库 | 空数组 → db-1 | 2 | 3 |
 
-下面是一条模拟轨迹。真实模型可能选择不同的关键词，也可能发起多次查询。
+测试替身会回显收到的上下文，因此最后一条消息包含 `db-1` 可以证明证据被送回模型。它不证明真实模型能自主选出第二个关键词，也不证明生成的复习题正确。这两件事需要配置真实模型后运行 `node --env-file=.env src/agent.ts --live` 并检查轨迹。
 
-| 顺序 | 消息或动作 | 本例发生了什么 |
+## 有了循环，也有了新的失败方式
+
+第一次查空可以是有用的观察，不一定是程序异常。但一直重复相同查询，就没有获得新信息。示例真实路径里的「最多两种关键词」只是提示，图的 `recursionLimit` 是兜底步数限制；精确限制模型调用次数要使用第 04 篇介绍的运行策略。
+
+| 看到什么 | 应先检查哪里 | 下一步 |
 | --- | --- | --- |
-| 1 | 用户消息 | 根据数据库笔记出一道题 |
-| 2 | 模型工具请求 | `find_notes({ keyword: "数据库" })`，调用 ID 为 `call_1` |
-| 3 | 应用执行工具 | 得到 ID 为 `db-1` 的笔记 |
-| 4 | 工具消息 | 结果携带 `tool_call_id: "call_1"` 返回给模型 |
-| 5 | 模型回答 | 根据 `db-1`，解释为什么索引会拖慢写入 |
+| 工具返回空数组 | 数据、关键词和查询范围 | 换词或请用户补资料 |
+| 参数未通过 schema | 模型的请求字段 | 纠正参数契约或返回可处理错误 |
+| 查询服务超时 | 外部服务与请求状态 | 按操作性质决定重试 |
+| 证据正确，答案引用错误 | 工具结果之后的生成 | 内容约束与结果校验 |
 
-模型在第 2 步输出参数。工具在第 3 步由应用执行。调用 ID 将结果关联到对应的请求，一轮里有多个调用时尤其重要。把对话追加到消息状态，再发给模型，就能让后续回答引用查询结果。 [Tools](https://docs.langchain.com/oss/javascript/langchain/tools) · [Messages](https://docs.langchain.com/oss/javascript/langchain/messages)
+循环让助手能依据观察继续行动，也把控制权的一部分交给了模型。它的价值要用成功率与调用成本评估，不能仅凭“多走了几步”判断更聪明。
 
-## createAgent 封装循环
+## 练习：删掉一条消息会发生什么
 
-手写版本需要识别工具请求、按名称分派、追加结果、再次调用模型。`createAgent` 把这些动作放进运行时循环。模型返回没有工具请求的最终消息时，正常路径结束。错误、中断和运行限制也可能让调用提前返回或失败，因此页面要分别处理这些情况。 [Agents](https://docs.langchain.com/oss/javascript/langchain/agents)
+想象手写循环执行了查询，却没有追加 `ToolMessage` 就再次调用模型。真实查询已经成功，模型能否据此知道 `db-1` 的内容？再考虑两次查询用了同一个调用 ID，会给日志和关联带来什么问题。
 
-## 练习
+<details class="course-answer">
+  <summary>展开参考解释</summary>
+  <p>应用拿到数据不等于模型收到数据。没有工具结果消息，下一次请求缺少观察，部分供应商还会因工具请求没有对应结果而拒绝消息序列。每次调用应保留独立 ID，使结果能关联回请求；不能仅凭最后一次返回值猜测属于哪个动作。</p>
+</details>
 
-把用户问题改成「根据我的缓存笔记出题」。工具验收是返回 `[]`。Agent 验收是说明未找到笔记，不出现虚构的笔记 ID。如果模型改用了其他关键词，先检查轨迹，再判断是检索失败还是回答偏离。
-
-当工具从只读查询升级到保存计划时，程序还要决定谁能写、遇到错误怎么办、何时暂停让人确认。 [第 04 篇](/ai-agent/langchain-04-middleware/)
+到这里，助手已经会发起动作。但当工具从读笔记变成保存计划，模型说“要做”不等于用户已经允许做。下一篇由这个后果继续：[怎样给循环加上确定的行为边界](/ai-agent/langchain-04-middleware/)。

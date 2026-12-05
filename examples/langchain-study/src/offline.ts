@@ -73,4 +73,24 @@ await check("fourth model call blocked", async () => {
 await check("preview leaves preferences unchanged", async () => {
   assert.equal(JSON.stringify(await store.search(["users"])), preferenceBefore);
 });
+await check("same session updates confirmed preference", async () => {
+  const { createStudySession } = await import("./session.ts");
+  const model = fake(valid);
+  const session = await createStudySession("learner-1", model);
+  assert.equal((await session.ask("索引写入")).plan.minutes, 15);
+  await session.setMinutes(20);
+  model.index = 0;
+  model.toolCalls = fake({ ...valid, minutes: 20 }).toolCalls;
+  assert.equal((await session.ask("索引写入")).plan.minutes, 20);
+  await assert.rejects(session.setMinutes(0));
+});
+await check("evaluation reuses a fixed dataset without network", async () => {
+  const { Client } = await import("langsmith");
+  const { getDataset } = await import("./dataset.ts");
+  const client = new Client();
+  client.createDataset = async () => { throw new Error("unexpected upload"); };
+  const id = "b89125c9-1178-4425-af13-e92b11fd472b";
+  assert.equal(await getDataset(client, id), id);
+  await assert.rejects(getDataset(client), /LANGSMITH_DATASET_ID/);
+});
 console.table(rows);

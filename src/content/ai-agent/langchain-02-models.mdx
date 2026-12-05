@@ -1,0 +1,80 @@
+---
+title: 'LangChain 02 · 从模型文本到可靠数据'
+description: '用 Messages、Prompt、Zod 和 Streaming 处理模型交互中的格式变化。'
+pubDate: '2026-12-05'
+type: 'guide'
+status: 'published'
+tags: ['LangChain', 'Models', 'Messages', 'Structured Output']
+---
+
+import CourseSchemaDemo from "../../components/CourseSchemaDemo.astro";
+
+[课程目录与提示词](/ai-agent/langchain-course/)
+
+## 格式漂移让页面失效
+
+页面原先按冒号拆分「标题：索引复习」和「耗时：5」。第二次回答加了 Markdown，第三次把耗时写成了「约五分钟」。模型都表达了同一个意思，页面却拿不到可以相加的分钟数。现在需要定义字段、类型以及数据不合格时的行为。
+
+## 用消息保留输入的角色
+
+系统消息说明任务和规则，用户消息携带本次笔记。聊天记录中的助手消息属于模型之前给出的回答。把这些内容作为消息传给模型，应用就能保留它们之间的关系。通过模型集成调用时，`invoke` 会返回一条 `AIMessage`，其中还可以包含工具调用和使用量等元数据。 [Messages](https://docs.langchain.com/oss/javascript/langchain/messages) · [Models](https://docs.langchain.com/oss/javascript/langchain/models)
+
+<CourseSchemaDemo />
+
+## 把 Prompt 和结果契约写进代码
+
+这里用 `ChatPromptTemplate` 填入笔记变量，模型和参数通过环境变量指定。`withStructuredOutput` 让支持该能力的模型按 Zod schema 返回对象，额外的 `parse` 保证进入应用的是经过本地校验的数据。模拟分支绕过模型，专门验证空输入和缺字段的行为。
+
+在独立的 ESM 目录中安装 `@langchain/core@1 @langchain/openai@1 zod@4`，将下面代码保存为 `review.ts`。用 Node.js 22.18 或更新版本运行 `node review.ts` 可以执行离线断言。真实请求使用 `node review.ts --live`，需配置 `OPENAI_API_KEY` 和支持结构化输出的 `OPENAI_MODEL`。
+
+```ts review.ts
+import assert from "node:assert/strict";
+import { ChatPromptTemplate } from "@langchain/core/prompts";
+import { ChatOpenAI } from "@langchain/openai";
+import { z } from "zod";
+
+const Review = z.object({
+  title: z.string().min(1),
+  minutes: z.number().int().min(1).max(30),
+  action: z.string().min(1),
+});
+
+const prompt = ChatPromptTemplate.fromMessages([
+  ["system", "根据笔记提出一条复习动作。耗时须为 1 至 30 分钟的整数。"],
+  ["human", "{note}"],
+]);
+
+if (process.argv.includes("--live")) {
+  if (!process.env.OPENAI_MODEL) throw new Error("Set OPENAI_MODEL");
+  const model = new ChatOpenAI({ model: process.env.OPENAI_MODEL });
+  const note = z.string().trim().min(1).parse("索引加速查询，也会增加写入成本");
+  const messages = await prompt.formatMessages({ note });
+  const raw = await model.withStructuredOutput(Review).invoke(messages);
+  console.log(Review.parse(raw));
+} else {
+  const messages = await prompt.formatMessages({ note: "索引增加写入成本" });
+  assert.equal(messages.at(-1)?.content, "索引增加写入成本");
+  assert.equal(z.string().trim().min(1).safeParse(" ").success, false);
+  assert.equal(Review.safeParse({ title: "索引", action: "对比写入成本" }).success, false);
+  assert.equal(Review.parse({ title: "索引", minutes: 5, action: "对比写入成本" }).minutes, 5);
+}
+```
+
+如果模型拒绝回答、返回不合格数据或不支持这类输出，调用可能抛错。应用可以提示重试或给出可读的错误。把错误吞掉再填默认分钟数，会让一个失败的请求看起来已经成功。Agent 层也有 `responseFormat` 和 `structuredResponse`，适用于经过工具调用后再组装最终结果。 [Structured output](https://docs.langchain.com/oss/javascript/langchain/structured-output)
+
+## 流式文本和最终对象什么时候可用
+
+沿用上节的 `model` 和 `messages`，普通文本预览可以在 `for await (const chunk of await model.stream(messages))` 循环中读取 `chunk.text`。一个分片可能只包含半个词。用户可以边看边读，业务提交仍应等待生成结束并完成 schema 校验。如果同时需要预览和对象，先明确是否允许额外调用，或在所用集成支持时聚合同一条流再做最终校验。 [Streaming](https://docs.langchain.com/oss/javascript/langchain/streaming)
+
+## 练习
+
+| 时刻 | 预览区 | 业务对象 |
+| --- | --- | --- |
+| 第一个文本分片到达 | 可以显示已收到的文字 | 字段可能不完整 |
+| 仍在生成 | 持续追加分片 | 继续等待 |
+| 生成结束并通过 schema | 完整回答 | 可以提交与保存 |
+| 拒绝或校验失败 | 展示错误与重试入口 | 本次不提交 |
+
+给 `minutes` 分别传入字符串 `"5"`、数字 `0` 和数字 `5`。验收时只有最后一个通过。再用一份空白笔记确认输入校验发生在发请求之前。
+
+现在页面能稳定读取分钟数了。下一步是让助手自己读取本地笔记，并用查到的内容生成计划。 [第 03 篇](/ai-agent/langchain-03-agent-loop/)

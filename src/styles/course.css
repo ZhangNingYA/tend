@@ -1,0 +1,81 @@
+.module-article-body:has(.course-nav),
+.module-article-body:has(.course-nav) * { box-sizing: border-box; }
+
+.module-article-body:has(.course-nav) {
+  width: min(860px, 100%);
+  font-family: 'Inter Variable', 'PingFang SC', system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+}
+
+.module-article-body:has(.course-nav) :is(h2, h3) {
+  scroll-margin-top: 90px;
+  letter-spacing: normal;
+}
+
+.module-article-body:has(.course-nav) h2 { font-size: 1.35rem; }
+.module-article-body:has(.course-nav) h3 { font-size: 1.12rem; }
+.module-article-body:has(.course-nav) a { color: #31796a; text-underline-offset: 4px; }
+
+.module-article-body:has(.course-nav) pre {
+  max-width: 100%;
+  padding: 20px;
+  overflow-x: auto;
+  border-radius: 12px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.module-article-body:has(.course-nav) pre code { padding: 0; background: none; font-size: .86rem; }
+.module-article-body:has(.course-nav) figure { margin: 28px 0; }
+.module-article-body:has(.course-nav) figure img { display: block; width: 100%; height: auto; border-radius: 14px; }
+.module-article-body:has(.course-nav) figcaption { margin-top: 10px; color: #526d64; font-size: .88rem; line-height: 1.7; }
+
+.module-article-body:has(.course-nav) table {
+  display: block;
+  width: 100%;
+  margin: 24px 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+.module-article-body:has(.course-nav) :is(th, td) { padding: 12px 16px; border: 1px solid #dce7e1; text-align: left; }
+.module-article-body:has(.course-nav) th { background: #edf5f0; }
+.module-article-body:has(.course-nav) td { min-width: 110px; }
+
+.course-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 32px; padding: 16px 0; border-block: 1px solid #dce7e1; }
+.course-nav a { padding: 5px 12px; border: 1px solid #dce7e1; border-radius: 7px; text-decoration: none; font-size: .85rem; }
+.course-nav a[aria-current='page'] { background: #31796a; color: #fff !important; border-color: #31796a; }
+.course-toc { margin-bottom: 32px; padding: 16px 20px; background: #f0f6f2; border-radius: 12px; }
+.course-toc summary { cursor: pointer; font-weight: 650; }
+.course-toc ol { margin-bottom: 0; }
+
+.course-demo { margin: 28px 0; padding: 24px; border: 1px solid #cbded3; border-radius: 14px; background: #f2f8f5; color: #203c31; }
+.course-demo .demo-title { display: block; margin-bottom: 8px; font-size: 1.1rem; }
+.course-demo .demo-intro { color: #526d64; font-size: .9rem; line-height: 1.7; }
+.course-demo :is(button, input, select) { font: inherit; }
+.course-demo :is(input, select) { width: 100%; min-width: 0; padding: 9px 11px; color: inherit; background: white; border: 1px solid #9fbcad; border-radius: 7px; }
+.course-demo button { min-height: 42px; padding: 8px 15px; border: 1px solid #31796a; border-radius: 7px; color: #fff; background: #31796a; cursor: pointer; }
+.course-demo button:disabled { opacity: .5; cursor: default; }
+.course-demo :is(button, input, select):focus-visible { outline: 3px solid #79a997; outline-offset: 3px; }
+.course-demo .demo-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-block: 18px; }
+.course-demo label { flex: 1; min-width: min(180px, 100%); font-size: .9rem; }
+.course-demo label > :is(input, select) { display: block; margin-top: 5px; }
+.course-demo .demo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.course-demo .demo-panel { padding: 18px; border: 1px solid #d5e5db; border-radius: 10px; background: white; overflow-wrap: anywhere; }
+.course-demo .demo-panel h3 { margin: 0 0 8px; font-size: 1rem; }
+.course-demo .demo-value { display: block; font-size: 1.85rem; font-weight: 650; color: #31796a; }
+.course-demo output { display: block; font-size: .9rem; }
+.course-demo pre { margin: 10px 0; background: #fff; color: #294e40; font-size: .84rem; }
+.course-demo [hidden] { display: none !important; }
+.course-demo [data-state='error'] { border-color: #b3754d; background: #fff5ea; }
+.course-demo [data-state='success'] { border-color: #70a88e; background: #ecf8f0; }
+
+@media (max-width: 560px) {
+  .course-demo { padding: 16px; }
+  .course-demo .demo-grid { grid-template-columns: 1fr; }
+  .module-article-body:has(.course-nav) pre { padding: 15px; }
+  .module-article-body:has(.course-nav) figure { overflow-x: auto; }
+  .module-article-body:has(.course-nav) figure img { min-width: 580px; }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "tend-langchain-study",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "test": "node src/offline.ts",
+    "check": "tsc --noEmit",
+    "start": "node --env-file=.env src/live.ts",
+    "evaluate": "node --env-file=.env src/evaluate.ts"
+  },
+  "dependencies": {
+    "langchain": "1.6.10",
+    "@langchain/core": "1.5.2",
+    "@langchain/langgraph": "1.7.7",
+    "@langchain/openai": "1.8.6",
+    "langsmith": "0.14.5",
+    "zod": "4.6.7"
+  },
+  "devDependencies": { "typescript": "5.9.3", "@types/node": "22.20.7" }
+}

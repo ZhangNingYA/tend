@@ -1,0 +1,61 @@
+---
+const steps = [
+  { actor: '用户', title: '提交任务', text: '根据数据库笔记，给我一个五分钟复习题。', data: { role: 'user', content: '根据数据库笔记出题' } },
+  { actor: '模型', title: '提出工具请求', text: '模型输出工具名称和参数，等待应用执行。', data: { tool_calls: [{ name: 'find_notes', args: { keyword: '数据库' }, id: 'call_1' }] } },
+  { actor: '应用', title: '执行只读查询', text: '工具从当前用户的笔记里查到 db-1。', data: { result: [{ id: 'db-1', text: '索引加速查询，也增加写入成本' }] } },
+  { actor: '工具消息', title: '关联结果', text: '调用 ID 把这份结果关联到模型刚才发出的请求。', data: { role: 'tool', tool_call_id: 'call_1', content: '[{"id":"db-1","text":"索引加速查询，也增加写入成本"}]' } },
+  { actor: '模型', title: '再次读取上下文', text: '用户消息、工具请求和工具结果一起进入下一次模型调用。', data: { messages: ['user', 'assistant + call_1', 'tool + call_1'] } },
+  { actor: '助手', title: '返回最终回答', text: '本轮没有新的工具请求，正常结束。', data: { role: 'assistant', content: '根据 db-1，解释为什么索引会增加写入成本。', tool_calls: [] } },
+];
+---
+
+<section class="course-demo" data-loop-demo aria-label="Agent 循环逐步演示">
+  <strong class="demo-title">沿着一条调用走一遍</strong>
+  <p class="demo-intro">模拟轨迹。点击下一步，观察发出请求和执行查询分别发生在哪里。</p>
+  <ol class="loop-track" aria-label="执行步骤">
+    {steps.map((step, index) => <li data-loop-node aria-current={index === 0 ? 'step' : undefined}>{step.actor}</li>)}
+  </ol>
+  <div class="demo-panel" aria-live="polite">
+    {steps.map((step, index) => (
+      <div data-loop-stage hidden={index !== 0}>
+        <h3>{step.title}</h3>
+        <p>{step.text}</p>
+        <pre>{JSON.stringify(step.data, null, 2)}</pre>
+      </div>
+    ))}
+  </div>
+  <div class="demo-controls">
+    <button type="button" data-previous disabled>上一步</button>
+    <button type="button" data-next>下一步</button>
+    <output data-progress>1 / {steps.length}</output>
+  </div>
+</section>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-loop-demo]')) {
+    const stages = root.querySelectorAll<HTMLElement>('[data-loop-stage]');
+    const nodes = root.querySelectorAll<HTMLElement>('[data-loop-node]');
+    const previous = root.querySelector<HTMLButtonElement>('[data-previous]')!;
+    const next = root.querySelector<HTMLButtonElement>('[data-next]')!;
+    const progress = root.querySelector<HTMLOutputElement>('[data-progress]')!;
+    let current = 0;
+    function render() {
+      stages.forEach((stage, index) => { stage.hidden = index !== current; });
+      nodes.forEach((node, index) => {
+        if (index === current) node.setAttribute('aria-current', 'step');
+        else node.removeAttribute('aria-current');
+      });
+      previous.disabled = current === 0;
+      next.disabled = current === stages.length - 1;
+      progress.textContent = `${current + 1} / ${stages.length}`;
+    }
+    previous.addEventListener('click', () => { current--; render(); });
+    next.addEventListener('click', () => { current++; render(); });
+  }
+</script>
+
+<style>
+  .loop-track { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+  .loop-track li { padding: 6px 12px; background: #e4eee8; border-radius: 6px; font-size: .84rem; }
+  .loop-track [aria-current='step'] { background: #31796a; color: white; }
+</style>

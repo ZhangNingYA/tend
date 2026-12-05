@@ -1,0 +1,55 @@
+<section class="course-demo" data-approval-demo aria-label="审批与幂等模拟">
+  <strong class="demo-title">审批发生在写入之前</strong>
+  <p class="demo-intro">本地模拟。所有按钮只改变此面板的计数，用同一个操作 ID 重试可观察幂等行为。</p>
+  <div class="demo-grid">
+    <div class="demo-panel">
+      <h3>待执行请求</h3>
+      <pre>{"save_plan\noperationId: op-1\ntitle: 索引复习"}</pre>
+      <output data-status aria-live="polite">等待审批，工具尚未执行。</output>
+    </div>
+    <div class="demo-panel">
+      <h3>已保存计划数</h3>
+      <span class="demo-value" data-saved>0</span>
+      <p>本次线程 review-1</p>
+    </div>
+  </div>
+  <div class="demo-controls">
+    <button type="button" data-approve>批准</button>
+    <button type="button" data-reject>拒绝</button>
+    <button type="button" data-retry disabled>重复提交 op-1</button>
+    <button type="button" data-reset>重新开始</button>
+  </div>
+</section>
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-approval-demo]')) {
+    const approve = root.querySelector<HTMLButtonElement>('[data-approve]')!;
+    const reject = root.querySelector<HTMLButtonElement>('[data-reject]')!;
+    const retry = root.querySelector<HTMLButtonElement>('[data-retry]')!;
+    const count = root.querySelector<HTMLElement>('[data-saved]')!;
+    const status = root.querySelector<HTMLOutputElement>('[data-status]')!;
+    const plans = new Map<string, string>();
+    approve.addEventListener('click', () => {
+      plans.set('op-1', '索引复习');
+      count.textContent = String(plans.size);
+      status.textContent = '已批准并写入。op-1 对应一条计划。';
+      approve.disabled = reject.disabled = true;
+      retry.disabled = false;
+    });
+    reject.addEventListener('click', () => {
+      status.textContent = '已拒绝。保存工具没有执行。';
+      approve.disabled = reject.disabled = true;
+    });
+    retry.addEventListener('click', () => {
+      if (!plans.has('op-1')) plans.set('op-1', '索引复习');
+      count.textContent = String(plans.size);
+      status.textContent = '已返回 op-1 的原结果，计划数仍为 1。';
+    });
+    root.querySelector('[data-reset]')!.addEventListener('click', () => {
+      plans.clear();
+      count.textContent = '0';
+      approve.disabled = reject.disabled = false;
+      retry.disabled = true;
+      status.textContent = '等待审批，工具尚未执行。';
+    });
+  }
+</script>

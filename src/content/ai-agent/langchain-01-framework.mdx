@@ -1,0 +1,77 @@
+---
+title: 'LangChain 01 · 为什么需要框架'
+description: '从一条复习建议出发，拆出模型适配边界，再理解 LangChain、createAgent 和 LangGraph 的分工。'
+pubDate: '2026-12-05'
+type: 'guide'
+status: 'published'
+tags: ['LangChain', '框架设计', 'TypeScript']
+---
+
+[课程目录与提示词](/ai-agent/langchain-course/)
+
+## 一条请求就够用
+
+输入「数据库索引会加速查询，却会增加写入成本」，学习助手要生成一个五分钟的复习动作。第一版只要把笔记和任务发给模型，再显示回答。已经接好一家供应商，调用也只有一处时，直接使用供应商 SDK 就能完成需求。此时你主要需要确认超时怎么处理，以及模型回答放在哪里。
+
+## 第二个供应商让问题显形
+
+现在要切换供应商做对照。假设一个 SDK 将文本放在 `choices[0].message.content`，另一个返回若干内容块。复习助手如果直接读取这两种响应形状，页面和测试都要跟着改。先在自己的应用里定义一个小边界，让每个适配器负责把供应商响应转换成业务所需的文本。
+
+```ts framework.test.ts
+import assert from "node:assert/strict";
+
+type StudyModel = (request: {
+  instruction: string;
+  note: string;
+}) => Promise<string>;
+
+function makeReview(model: StudyModel) {
+  return (note: string) =>
+    model({ instruction: "给出一个五分钟的复习动作", note });
+}
+
+const note = "数据库索引会加速查询，却会增加写入成本";
+const modelA: StudyModel = async ({ note }) => {
+  const response = { choices: [{ message: { content: "比较有无索引时的写入成本" } }] };
+  assert.match(note, /写入成本/);
+  return response.choices[0].message.content;
+};
+const modelB: StudyModel = async ({ instruction }) => {
+  const response = { content: [{ type: "text", text: "解释索引为什么会拖慢写入" }] };
+  assert.match(instruction, /五分钟/);
+  return response.content.map((block) => block.text).join("");
+};
+
+assert.equal(await makeReview(modelA)(note), "比较有无索引时的写入成本");
+assert.equal(await makeReview(modelB)(note), "解释索引为什么会拖慢写入");
+```
+
+这两个响应是模拟数据。将代码保存为 `framework.test.ts`，用支持 TypeScript 类型擦除的 Node.js 22.18 或更新版本执行 `node framework.test.ts`。两条断言比较的是各自预设的结果，模型的答案可以不同，业务入口始终是同一个。
+
+## LangChain 把这个边界扩展到聊天模型
+
+自己写的 `StudyModel` 只认识一条指令、一段笔记和一段输出。聊天应用很快会加入历史对话、工具请求以及分段输出。LangChain 将角色与内容组织成消息，提供统一的聊天模型调用方式，并将模型返回值表示为 `AIMessage`。这样，供应商集成负责适配协议，应用可以围绕 `invoke(messages)` 组织业务。
+
+通用方法能统一调用形状。模型是否支持工具调用、结构化输出或某类多模态输入，仍取决于选用的模型和集成。更换模型后，从同一组笔记开始回归，逐项比较输出是否合格、延迟是否可接受。 [官方 Models 文档](https://docs.langchain.com/oss/javascript/langchain/models)
+
+<figure>
+  <img src="/images/langchain-course/framework.png" width="1260" height="486" loading="lazy" alt="复习功能通过统一聊天模型接口调用供应商 A 或 B，两边都返回 AIMessage" />
+  <figcaption>应用只调用一套模型接口。两个适配器各自处理供应商的响应格式。手机上可横向滑动查看。</figcaption>
+</figure>
+
+## 用需求决定引入哪一层
+
+| 需求 | 可以从哪里开始 |
+| --- | --- |
+| 一家供应商，一次请求，直接显示答案 | 供应商 SDK |
+| 多个模型共用同一套消息和调用方式 | LangChain 模型层 |
+| 模型需要决定是否查笔记，并根据结果继续回答 | `createAgent` 的模型与工具循环 |
+| 需要自定义节点、条件路由及节点之间的执行状态 | 显式编排 LangGraph 工作流 |
+
+`createAgent` 运行在 LangGraph 之上。选用它时，你配置模型、工具和行为钩子。直接使用 LangGraph 时，你可以定义状态、节点与执行边。 [LangChain 概览](https://docs.langchain.com/oss/javascript/langchain/overview) · [Agents](https://docs.langchain.com/oss/javascript/langchain/agents) · [LangGraph 概览](https://docs.langchain.com/oss/javascript/langgraph/overview)
+
+## 练习
+
+给 `makeReview` 增加第三个测试模型，让它抛出一个超时错误。验收条件是两条现有断言继续通过，超时可被调用方捕获，且原始笔记不会被改写。
+
+当页面要分别显示「标题」「预计分钟数」和「复习动作」时，一段文本已经不够。下一篇从一次解析失败切入。 [第 02 篇](/ai-agent/langchain-02-models/)

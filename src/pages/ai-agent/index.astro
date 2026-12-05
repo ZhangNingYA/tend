@@ -5,7 +5,11 @@ import ModuleHeader from '../../components/ModuleHeader.astro';
 import { SITE_TITLE } from '../../consts';
 import '../../styles/site.css';
 
-const entries = (await getCollection('aiAgent')).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+const entries = (await getCollection('aiAgent')).sort((a, b) =>
+  b.data.pubDate.valueOf() - a.data.pubDate.valueOf() ||
+  Number(Boolean(b.data.featured)) - Number(Boolean(a.data.featured)) ||
+  a.id.localeCompare(b.id, 'en', { numeric: true }),
+);
 const typeLabels = { guide: 'guide', note: 'note', experiment: 'lab' };
 const statusLabels = { seed: 'seed', 'in-progress': 'in progress', published: 'published' };
 const dateLabel = (date: Date) => date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -23,3 +27,9 @@ const dateLabel = (date: Date) => date.toLocaleDateString('zh-CN', { year: 'nume
     <footer class="module-footer"><span>AI Agent / Tend</span><a href="/">回到首页 ↗</a></footer>
   </body>
 </html>
+
+<style>
+  @media (max-width: 560px) {
+    .module-list { grid-template-columns: 1fr; }
+  }
+</style>

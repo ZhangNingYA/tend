@@ -9,7 +9,7 @@ export async function getStaticPaths() {
 
 type Props = { entry: CollectionEntry<'aiAgent'> };
 const { entry } = Astro.props;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
 ---
 
-<ModulePost title={entry.data.title} description={entry.data.description} pubDate={entry.data.pubDate} tags={entry.data.tags} module="ai-agent" moduleLabel="AI Agent"><Content /></ModulePost>
+<ModulePost title={entry.data.title} description={entry.data.description} pubDate={entry.data.pubDate} tags={entry.data.tags} headings={headings} module="ai-agent" moduleLabel="AI Agent"><Content /></ModulePost>

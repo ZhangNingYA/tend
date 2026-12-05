@@ -1,0 +1,136 @@
+---
+title: 'LangChain 06 · 让回答有笔记可引用'
+description: '从正文检索到带来源的回答，比较两步式 RAG 与由 Agent 决定何时查询。'
+pubDate: '2026-12-05'
+type: 'guide'
+status: 'published'
+tags: ['LangChain', 'RAG', 'Retriever']
+---
+
+[课程目录与提示词](/ai-agent/langchain-course/)
+
+## 标题搜到了，正文仍可能丢失
+
+第 03 篇按标题找「数据库」，但用户也会问「为什么建完索引后新增记录更慢」。标题不含「新增记录」，相关段落又可能埋在一篇很长的笔记里。把整个笔记库放进 Prompt 会增加上下文开销，也会让无关内容和相关内容混在一起。
+
+## 索引和查询是两次不同的工作
+
+<div class="course-demo" role="group" aria-label="RAG 的两个阶段">
+  <div class="demo-grid">
+    <div class="demo-panel">
+      <h3>准备资料时</h3>
+      <ol>
+        <li>加载正文与来源</li>
+        <li>切成可引用的片段</li>
+        <li>计算 embedding</li>
+        <li>保存向量与访问权限</li>
+      </ol>
+    </div>
+    <div class="demo-panel">
+      <h3>收到问题时</h3>
+      <ol>
+        <li>确认当前用户</li>
+        <li>用同一模型编码问题</li>
+        <li>在可访问片段中召回</li>
+        <li>携带证据与来源回答</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+建索引时，先加载正文和来源元数据，再把正文切成适合检索的片段。为每段计算 embedding，并与文档 ID、片段 ID、用户归属一起保存。查询时，用同一嵌入模型编码问题，在当前用户可访问的片段内计算相似度，再把少量命中交给生成层。更换嵌入模型后，通常要重新建索引。元数据要随片段走，引用时才能回到原文。 [Retrieval](https://docs.langchain.com/oss/javascript/langchain/retrieval)
+
+下面用小型内存索引演示 Retriever 的职责。为让实验结果稳定，离线分支用自定义词组向量。它只认识示例中的词语。带 `--live` 时改用 `OpenAIEmbeddings`，并打印结果供比较。测试中的相似度门槛是示例值，真实语料需要用正例和无关问题校准。
+
+安装 `langchain@1 @langchain/core@1 @langchain/openai@1 @langchain/textsplitters@1 zod@4`，将代码保存为 `retrieval.ts`。运行 `node retrieval.ts` 做离线测试。真实嵌入还需要 `OPENAI_API_KEY` 和 `OPENAI_EMBEDDING_MODEL`。
+
+```ts retrieval.ts
+import assert from "node:assert/strict";
+import { Document } from "@langchain/core/documents";
+import { OpenAIEmbeddings } from "@langchain/openai";
+import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
+import { tool } from "langchain";
+import { z } from "zod";
+
+const documents = [
+  new Document({
+    pageContent: "索引提升查询效率。插入数据时还要维护索引，因此会增加写入成本。",
+    metadata: { source: "db-1", owner: "learner-1" },
+  }),
+  new Document({
+    pageContent: "索引和新增记录是这位读者的私人复习主题。",
+    metadata: { source: "private-2", owner: "learner-2" },
+  }),
+];
+
+const chunks = await new RecursiveCharacterTextSplitter({
+  chunkSize: 180,
+  chunkOverlap: 30,
+  separators: ["\n\n", "\n", "。", "，", ""],
+}).splitDocuments(documents);
+
+const live = process.argv.includes("--live");
+const fixtureVector = (text: string) =>
+  [/索引/, /插入|新增|写入/, /查询/].map((pattern) => Number(pattern.test(text)));
+if (live && !process.env.OPENAI_EMBEDDING_MODEL) throw new Error("Set OPENAI_EMBEDDING_MODEL");
+const embeddings = live ? new OpenAIEmbeddings({ model: process.env.OPENAI_EMBEDDING_MODEL }) : null;
+const vectors = embeddings
+  ? await embeddings.embedDocuments(chunks.map((chunk) => chunk.pageContent))
+  : chunks.map((chunk) => fixtureVector(chunk.pageContent));
+
+function cosine(a: number[], b: number[]) {
+  const magnitude = Math.hypot(...a) * Math.hypot(...b);
+  return magnitude ? a.reduce((sum, value, index) => sum + value * b[index], 0) / magnitude : 0;
+}
+
+const trustedUserId = "learner-1";
+const retrieveNotes = tool(
+  async ({ question }) => {
+    const query = embeddings ? await embeddings.embedQuery(question) : fixtureVector(question);
+    const hits = chunks
+      .map((chunk, index) => ({ chunk, index }))
+      .filter(({ chunk }) => chunk.metadata.owner === trustedUserId)
+      .map(({ chunk, index }) => ({
+        source: String(chunk.metadata.source),
+        chunkId: String(chunk.metadata.source) + "#" + (index + 1),
+        evidence: chunk.pageContent,
+        score: cosine(query, vectors[index]),
+      }))
+      .filter(({ score }) => score >= 0.5)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+    return JSON.stringify(hits);
+  },
+  {
+    name: "retrieve_notes",
+    description: "检索当前用户的笔记正文并返回来源和证据。",
+    schema: z.object({ question: z.string().trim().min(1) }),
+  },
+);
+
+const relevant = JSON.parse(await retrieveNotes.invoke({ question: "建索引后新增记录为何变慢？" }));
+const unrelated = JSON.parse(await retrieveNotes.invoke({ question: "月球表面有什么？" }));
+if (live) {
+  console.log({ relevant, unrelated });
+} else {
+  assert.deepEqual(relevant.map((hit: { source: string }) => hit.source), ["db-1"]);
+  assert.deepEqual(unrelated, []);
+}
+```
+
+这个例子在给模型或调用方之前就过滤了别人的片段。换成共享向量库后，应把权限条件下推到数据库查询，并用后端认定的用户身份生成条件，避免让模型指定查询范围。向量匹配只表示语义相近。返回证据以后，回答仍要检查它是否支持具体结论。
+
+## 先检索还是让模型决定
+
+<figure>
+  <img src="/images/langchain-course/retrieval-scores.png" width="1260" height="540" loading="lazy" alt="演示向量计算显示改写后的索引问题与 db-1 相似度约 0.816，无关的月球问题为 0，阈值设为 0.5" />
+  <figcaption>数值由上面的词组向量与余弦公式计算。db-1 属于当前用户，其他用户的片段先被过滤。真实 embedding 需要重新校准阈值。手机上可横向滑动查看。</figcaption>
+</figure>
+
+两步式 RAG 在每次回答前都执行查询。对于「只根据我的笔记回答」这个固定入口，代码可以在检索为空时直接返回证据不足。Agentic RAG 把检索注册为工具，模型可判断是否查询，也可以换关键词再查。它适合一个入口同时处理普通问答和笔记问题。对必须有出处的场景，仍要在应用层验证引用是否来自实际检索结果。 [RAG 架构](https://docs.langchain.com/oss/javascript/langchain/retrieval#rag-architectures)
+
+## 练习
+
+增加一段解释「缓存失效」的笔记，用与原文不同的问法检索。先查命中列表是否有正确的片段 ID，再查回答是否正确引用它。第一步失败，检查文档、切分与召回。第一步成功而第二步失败，检查给模型的上下文和引用规则。无关问题应进入证据不足路径，其他用户的片段不能出现在结果里。
+
+随着助手同时承担查询、编排与核查，下一篇比较怎样把这些职责组织起来。 [第 07 篇](/ai-agent/langchain-07-architecture/)

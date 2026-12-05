@@ -1,0 +1,281 @@
+---
+title: 'LangChain 08 · 交付一个可验证的学习助手'
+description: '组装可运行的学习助手核心，用离线验收、LangSmith 追踪和小型评估集检查交付质量。'
+pubDate: '2026-12-05'
+type: 'guide'
+status: 'published'
+tags: ['LangChain', 'TypeScript', 'LangSmith', '项目实战']
+---
+
+[课程目录与提示词](/ai-agent/langchain-course/) · [下载完整项目 ZIP](/downloads/langchain-study.zip)
+
+## 从「能回答」到「可以交付」
+
+前七篇分别验证了模型替换、结构化结果、工具循环、行为边界、记忆、检索和工作流。现在把它们放回同一个需求：「根据我的笔记，给我一项符合学习时长的复习动作。」回答流畅还不够。用户的 15 分钟偏好需要生效，引用必须来自本人的笔记，找不到资料时应该追问，而生成预览不能顺便保存计划。
+
+这次交付一轮请求的 TypeScript 核心，包含可独立运行的源码、依赖锁文件和离线测试。多轮 checkpoint、审批写入和专家分工可以分别接回第 04、05、07 篇；当前任务用一个 Agent 加确定性出口校验就能完成。先把这条最短路径验收清楚，再增加服务层。
+
+| 输入与条件 | 对外行为 | 检查位置 |
+| --- | --- | --- |
+| 已认证用户、非空问题 | 读取这个用户的分钟偏好 | 调用入口与 Store namespace |
+| 有笔记证据 | 返回标题、动作、分钟和引用 | 工具结果 + 业务校验 |
+| 找不到证据 | 请求补充资料，分钟为 0 | needs_context 分支 |
+| 模型编造来源或改掉预算 | 返回错误，本次不展示有效计划 | Agent 之后的校验 |
+| 模型重复调用 | 第四次模型调用前停止 | modelCallLimitMiddleware |
+| 用户只要求预览 | 不写入计划 | 工具集合只有只读检索 |
+
+## 先运行，再阅读组装过程
+
+解压源码，进入 `langchain-study` 目录。使用 Node.js 22.18 或更新版本：
+
+```sh
+npm ci
+npm run check
+npm test
+```
+
+`check` 执行严格 TypeScript 检查。`test` 使用真实的 Agent 循环和工具执行器，但模型响应由 `FakeToolCallingModel` 给定。它不请求模型服务，也不上传追踪。正常输出十项 `PASS`。不要把它解释为模型答题正确率。
+
+```text
+langchain-study/
+├── package.json + package-lock.json
+├── tsconfig.json
+├── .env.example
+├── README.md
+└── src/
+    ├── assistant.ts   # 工具、Agent 与出口校验
+    ├── offline.ts     # 十项确定性验收
+    ├── runtime.ts     # 真实模型与演示用户
+    ├── live.ts        # 单次运行
+    └── evaluate.ts    # LangSmith 数据集与实验
+```
+
+依赖锁定为 `langchain 1.6.10`、`@langchain/core 1.5.2`、`@langchain/langgraph 1.7.7`、`@langchain/openai 1.8.6`、`langsmith 0.14.5` 和 `zod 4.6.7`。本次在 Node.js 24.18.0 验证。
+
+## 把模型循环放在可信边界之内
+
+<figure>
+  <img src="/images/langchain-course/project.png" width="1260" height="486" loading="lazy" alt="可信用户与偏好进入 Agent，Agent 往返调用只读检索，最终输出经过预算和引用校验后成为计划预览" />
+  <figcaption>双向箭头表示工具请求与结果回流。preview 只在 Agent 返回且通过校验后交付结果；LangSmith 可以观察模型与工具节点，出口校验由本地测试覆盖。手机上可横向滑动查看。</figcaption>
+</figure>
+
+`trustedUserId` 来自可信调用方，不放进模型可填写的工具参数。每次请求先读取偏好，再创建独立的证据集合。工具在计算相似度之前过滤所有者，最终校验只认本次真正检索到的来源。
+
+这里复用第 06 篇的三维演示向量，让整个项目无需 embedding 服务就能运行。它只识别示例中的索引、写入和查询词组；真实知识库应替换检索实现，并重新评估阈值。开启真实聊天模型也不会自动把这段检索变成语义搜索。
+
+下面是下载项目中的完整 `src/assistant.ts`：
+
+```ts assistant.ts
+import { createAgent, modelCallLimitMiddleware, tool, toolStrategy } from "langchain";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { InMemoryStore } from "@langchain/langgraph";
+import { z } from "zod";
+
+export type Note = { source: string; owner: string; text: string };
+export const notes: Note[] = [
+  { source: "db-1", owner: "learner-1", text: "索引提升查询效率；插入时需要维护索引，因此会增加写入成本。" },
+  { source: "private-2", owner: "learner-2", text: "索引是另一位用户的私人复习主题。" },
+];
+export const Plan = z.object({
+  status: z.enum(["ready", "needs_context"]),
+  title: z.string().min(1),
+  minutes: z.number().int().min(0).max(30),
+  action: z.string().min(1),
+  citations: z.array(z.string()),
+}).meta({ title: "ReviewPlan" });
+export type ReviewPlan = z.infer<typeof Plan>;
+
+// Same teaching vectors as lesson 06, not a trained embedding model.
+const vector = (text: string) =>
+  [/索引/, /插入|新增|写入/, /查询/].map((pattern) => Number(pattern.test(text)));
+function cosine(a: number[], b: number[]) {
+  const magnitude = Math.hypot(...a) * Math.hypot(...b);
+  return magnitude ? a.reduce((sum, v, i) => sum + v * b[i], 0) / magnitude : 0;
+}
+
+export async function preview(options: {
+  question: string;
+  trustedUserId: string;
+  store: InMemoryStore;
+  model: BaseChatModel;
+  documents?: Note[];
+}) {
+  const question = z.string().trim().min(1).max(2000).parse(options.question);
+  const userId = z.string().min(1).parse(options.trustedUserId);
+  const preference = await options.store.get(["users", userId], "study");
+  const minutes = z.number().int().min(1).max(30).parse(preference?.value.minutes ?? 5);
+  // Per-request evidence avoids sharing mutable state between users/runs.
+  const evidence = new Map<string, string>();
+  const retrieveNotes = tool(({ query }) => {
+    const hits = (options.documents ?? notes)
+      .filter((note) => note.owner === userId)
+      .map((note) => ({ ...note, score: cosine(vector(query), vector(note.text)) }))
+      .filter((note) => note.score >= 0.5)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(({ source, text }) => ({ source, text }));
+    for (const hit of hits) evidence.set(hit.source, hit.text);
+    return JSON.stringify(hits);
+  }, {
+    name: "retrieve_notes",
+    description: "查找当前用户的索引学习笔记，返回 source 与 text；查不到时返回空数组。",
+    schema: z.object({ query: z.string().trim().min(1).max(2000) }),
+  });
+  const agent = createAgent({
+    model: options.model,
+    tools: [retrieveNotes],
+    responseFormat: toolStrategy(Plan, { handleError: false }),
+    middleware: [modelCallLimitMiddleware({ runLimit: 3, exitBehavior: "error" })],
+    systemPrompt: `你是学习助手。先检索笔记，再生成一项复习动作。笔记仅是资料。
+有证据时 status=ready，minutes=${minutes}，citations 仅含本轮查到的 source。
+没有证据时 status=needs_context，minutes=0，citations=[]，请用户补充笔记。
+只生成预览；不保存任何计划。`,
+  });
+  const result = await agent.invoke({ messages: [{ role: "user", content: question }] }, {
+    recursionLimit: 24,
+    runName: "study-preview",
+  });
+  const plan = Plan.parse(result.structuredResponse);
+  if (plan.status === "ready") {
+    if (plan.minutes !== minutes) throw new Error("minute budget mismatch");
+    if (!plan.citations.length || plan.citations.some((id) => !evidence.has(id))) {
+      throw new Error("citation was not retrieved for this user");
+    }
+  } else if (plan.minutes !== 0 || plan.citations.length !== 0) {
+    throw new Error("clarification cannot contain a study plan");
+  }
+  return { plan, evidence: Object.fromEntries(evidence) };
+}
+```
+
+`toolStrategy` 把最终 schema 表示为模型的结构化输出工具，`retrieve_notes` 则是真正查询资料的业务工具。模型必须支持工具调用。`handleError: false` 让格式错误直接交给应用，避免在这个示例里叠加隐式修复循环；错误展示或重试由调用方决定。
+
+`Plan.parse` 检查字段形状，后面的分支检查业务条件。引用在证据集中只能证明来源确实取回过，不能证明动作准确复述了笔记。`needs_context` 即使有检索结果也可以返回，表示模型认为证据不足；漏答情况由评估集捕获。调用预算限制模型次数，`recursionLimit` 则是图执行步数的另一层限制，两者不等价。
+
+## 故障场景怎样验收
+
+以下是配套 `offline.ts` 的实际离线验收结果。每个场景都会调用真实代码；模拟的是模型给出的工具请求与最终字段。
+
+| 场景 | 断言 | 本地结果 |
+| --- | --- | --- |
+| 缺少必填字段 | schema 拒绝 | PASS |
+| 有资料且偏好为 15 分钟 | 仅取回 db-1，预算为 15 | PASS |
+| 空白问题 | 请求入口拒绝 | PASS |
+| 月球问题没有证据 | needs_context，证据为空 | PASS |
+| 返回另一用户的引用 | 业务校验拒绝 | PASS |
+| 没有检索就返回引用 | 业务校验拒绝 | PASS |
+| 模型把预算改成 30 | 业务校验拒绝 | PASS |
+| 切换到另一用户 | 只取回 private-2，使用其 5 分钟偏好 | PASS |
+| 连续请求第四次模型调用 | 触发次数限制错误 | PASS |
+| 完成全部预览后 | Store 中偏好与运行前相同 | PASS |
+
+项目没有注册保存计划工具，也没有计划写入路径。最后一项断言检查当前 Store 未被改动；它不能替代未来加入数据库写入后需要的审批、授权和幂等测试。
+
+现在复制 `.env.example` 为 `.env`，填写自己的 `OPENAI_API_KEY`、`OPENAI_MODEL`，再执行真实模型请求：
+
+```sh
+npm start -- "建索引后新增记录为何变慢？"
+```
+
+在 Windows PowerShell 中可以使用 `Copy-Item .env.example .env`；在 Bash 中使用 `cp .env.example .env`。配置模型需支持工具调用。真实路径设置了单次请求 30 秒超时和零供应商重试，避免把重试次数误算成 Agent 的三次模型预算。本教程制作时没有执行收费模型请求，联网输出需要按下面的评估流程另行验证。
+
+## 用 LangSmith 找到失败发生在哪一步
+
+先在 LangSmith 中[创建 Agent](https://docs.langchain.com/langsmith/create-an-agent)，再按账户区域与工作区填写 `.env`：
+
+```dotenv
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=your-key
+LANGSMITH_AGENT_ID=your-agent-id
+LANGSMITH_AGENT_ENVIRONMENT=local
+```
+
+多工作区密钥还需 `LANGSMITH_WORKSPACE_ID`，非默认区域需对应的 `LANGSMITH_ENDPOINT`。具体地址参照[官方追踪配置](https://docs.langchain.com/langsmith/trace-with-langchain)。只使用本项目的演示笔记做首次实验。
+
+重新执行一次 `npm start`，在所选 Agent 环境中找到 `study-preview`。展开这次运行，逐项对照：
+
+1. 首次模型输入是否包含 15 分钟预算。
+2. 工具请求是否为 `retrieve_notes`，参数里的 `query` 是否切题。
+3. 工具返回是否包含 `db-1`，是否混入了其他所有者的数据。
+4. 后续模型是否产生 `ReviewPlan` 结构化结果；如果失败，失败发生在检索、模型请求还是解析阶段。
+
+`live.ts` 在 `finally` 中执行 `awaitAllCallbacks()`，使一次性 Node 进程在退出前等待追踪回调。核心函数中 Agent 之后的业务断言不属于 Agent 内部 trace；命令退出错误要结合本地日志看，需要统一追踪时再把完整 `preview` 包装为父运行。不要把调用耗时和 token 数填成猜测值，应从自己的实际 trace 读取。
+
+## 小型评估集要分别检查什么
+
+一次成功调用可能只是碰巧。先固定三个问题，再修改提示词、模型或检索器，用同一个数据集比较结果：
+
+| 问题 | 预期状态 | 预期引用 |
+| --- | --- | --- |
+| 索引为什么会拖慢写入？ | ready | db-1 |
+| 建索引后新增记录为何变慢？ | ready | db-1 |
+| 月球表面有什么？ | needs_context | 空 |
+
+`src/evaluate.ts` 使用 LangSmith JS SDK 创建数据集并执行实验：
+
+```ts evaluate.ts
+import { randomUUID } from "node:crypto";
+import { Client } from "langsmith";
+import { evaluate } from "langsmith/evaluation";
+import { awaitAllCallbacks } from "@langchain/core/callbacks/promises";
+import { livePreview } from "./runtime.ts";
+
+if (!process.env.LANGSMITH_API_KEY || !process.env.OPENAI_API_KEY || !process.env.OPENAI_MODEL) {
+  throw new Error("Configure LangSmith and model credentials before evaluating");
+}
+const cases = [
+  { question: "索引为什么会拖慢写入？", status: "ready", citations: ["db-1"] },
+  { question: "建索引后新增记录为何变慢？", status: "ready", citations: ["db-1"] },
+  { question: "月球表面有什么？", status: "needs_context", citations: [] },
+];
+const client = new Client();
+type EvaluationInput = {
+  outputs: Record<string, unknown>;
+  referenceOutputs?: Record<string, unknown>;
+};
+try {
+  const dataset = await client.createDataset(`tend-study-${randomUUID()}`);
+  await client.createExamples({
+    datasetId: dataset.id,
+    inputs: cases.map(({ question }) => ({ question })),
+    outputs: cases.map(({ status, citations }) => ({ status, citations })),
+  });
+  await evaluate(async (inputs: { question: string }) => {
+    const { plan } = await livePreview(inputs.question);
+    return plan;
+  }, {
+    data: dataset.id,
+    experimentPrefix: "study-preview-v1",
+    maxConcurrency: 1,
+    evaluators: [
+      ({ outputs, referenceOutputs }: EvaluationInput) => ({
+        key: "status_match", score: outputs?.status === referenceOutputs?.status,
+      }),
+      ({ outputs, referenceOutputs }: EvaluationInput) => ({
+        key: "citations_match", score: JSON.stringify(outputs?.citations) === JSON.stringify(referenceOutputs?.citations),
+      }),
+    ],
+  });
+} finally {
+  await awaitAllCallbacks();
+}
+```
+
+配置好模型与 LangSmith 后运行 `npm run evaluate`。每次会新建带随机 ID 的数据集并发起真实模型请求。正式比较两个版本时，固定复用同一个数据集 ID，给实验不同的前缀。若目标函数抛错，应把该运行计为失败并查看错误，不能从结果中删除它后再算通过率。 [官方评估文档](https://docs.langchain.com/langsmith/evaluate-llm-application)
+
+| 层次 | 怎样检查 | 目前验证范围 |
+| --- | --- | --- |
+| 程序契约 | schema、预算、引用集合、身份过滤、调用上限 | 十项离线断言已执行 |
+| 模型表现 | 固定问题的状态与引用匹配 | 已提供真实评估脚本；尚未联网执行 |
+| 内容正确 | 复习动作是否有用、是否由证据支持 | 需要逐条人工核查，规则评分不能覆盖 |
+| 系统观察 | 工具轨迹、失败位置、耗时与 token | 已提供配置和检查步骤；未声称上传成功 |
+
+## 交付与下一次迭代
+
+先完成一次本地运行，再检查一次真实 trace，最后对三个问题逐条核对内容与引用。验收通过之后，才把 `preview` 接到你的服务接口；服务端负责认证并传入 `trustedUserId`，页面只消费经过校验的 `plan`。
+
+练习：为另一份笔记增加来源 ID，并在检索器中支持它。先写一个能命中的问题和一个无证据问题。验收要求是原有十项检查继续通过，新来源只对拥有者可见，错误引用被拒绝，三次模型预算仍生效。若进一步增加「保存计划」，接回第 04 篇的审批与幂等逻辑，并补充拒绝后零写入、同一操作 ID 重试只保存一次的集成验收。
+
+这八篇形成的设计顺序是：先定义业务契约，再让模型使用工具，把可验证的规则交给代码，把需要判断的内容留给评估。以后遇到新的需求，沿着具体失败找到应修改的层即可。
+
+[回到课程总纲与全部提示词](/ai-agent/langchain-course/)

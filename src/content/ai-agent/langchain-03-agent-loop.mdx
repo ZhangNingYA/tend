@@ -1,0 +1,88 @@
+---
+title: 'LangChain 03 · 工具怎样进入 Agent 循环'
+description: '用一个只读笔记工具跟踪 Tool Calling，理解 createAgent 接管了哪些步骤。'
+pubDate: '2026-12-05'
+type: 'guide'
+status: 'published'
+tags: ['LangChain', 'Tool Calling', 'createAgent']
+---
+
+import CourseAgentLoop from "../../components/CourseAgentLoop.astro";
+
+[课程目录与提示词](/ai-agent/langchain-course/)
+
+## 模型答不出尚未收到的笔记
+
+用户问「根据我的数据库笔记，给我一个五分钟复习题」。如果消息里只有这句话，模型只能依赖已有知识，无法知道笔记里强调的是查询与写入的权衡。应用已经能通过关键词查笔记，接下来要让模型请求这项能力。
+
+## 为查询定义契约
+
+工具描述告诉模型何时发起查询。Zod 定义参数形状，工具实现决定它实际能读到什么。空结果也应该有明确的表示，让模型知道一次查询已经完成但没有匹配项。
+
+将代码保存为 `agent.ts`。在 ESM 目录安装 `langchain@1 @langchain/core@1 @langchain/openai@1 zod@4`。`node agent.ts` 运行只读工具断言，`node agent.ts --live` 使用已配置的 `OPENAI_API_KEY` 和支持工具调用的 `OPENAI_MODEL` 运行真实 Agent。
+
+```ts agent.ts
+import assert from "node:assert/strict";
+import { createAgent, tool } from "langchain";
+import { ChatOpenAI } from "@langchain/openai";
+import { z } from "zod";
+
+const notes = [{ id: "db-1", title: "数据库索引", text: "加速查询，同时提高写入成本" }];
+const findNotes = tool(
+  ({ keyword }) => JSON.stringify(notes.filter((note) => note.title.includes(keyword))),
+  {
+    name: "find_notes",
+    description: "按关键词查询个人笔记标题。没有匹配时返回空数组。",
+    schema: z.object({ keyword: z.string().trim().min(1) }),
+  },
+);
+
+if (process.argv.includes("--live")) {
+  if (!process.env.OPENAI_MODEL) throw new Error("Set OPENAI_MODEL");
+  const agent = createAgent({
+    model: new ChatOpenAI({ model: process.env.OPENAI_MODEL }),
+    tools: [findNotes],
+    systemPrompt: "涉及个人笔记时先查笔记，只有找到记录时才引用它。",
+  });
+  const result = await agent.invoke({
+    messages: [{ role: "user", content: "根据数据库笔记，给我一个五分钟复习题。" }],
+  });
+  for (const message of result.messages) {
+    console.log({
+      type: message.type,
+      content: message.content,
+      toolCalls: "tool_calls" in message ? message.tool_calls : undefined,
+      toolCallId: "tool_call_id" in message ? message.tool_call_id : undefined,
+    });
+  }
+} else {
+  assert.deepEqual(JSON.parse(await findNotes.invoke({ keyword: "缓存" })), []);
+  assert.equal(JSON.parse(await findNotes.invoke({ keyword: "数据库" }))[0].id, "db-1");
+}
+```
+
+## 看一次完整调用
+
+<CourseAgentLoop />
+
+下面是一条模拟轨迹。真实模型可能选择不同的关键词，也可能发起多次查询。
+
+| 顺序 | 消息或动作 | 本例发生了什么 |
+| --- | --- | --- |
+| 1 | 用户消息 | 根据数据库笔记出一道题 |
+| 2 | 模型工具请求 | `find_notes({ keyword: "数据库" })`，调用 ID 为 `call_1` |
+| 3 | 应用执行工具 | 得到 ID 为 `db-1` 的笔记 |
+| 4 | 工具消息 | 结果携带 `tool_call_id: "call_1"` 返回给模型 |
+| 5 | 模型回答 | 根据 `db-1`，解释为什么索引会拖慢写入 |
+
+模型在第 2 步输出参数。工具在第 3 步由应用执行。调用 ID 将结果关联到对应的请求，一轮里有多个调用时尤其重要。把对话追加到消息状态，再发给模型，就能让后续回答引用查询结果。 [Tools](https://docs.langchain.com/oss/javascript/langchain/tools) · [Messages](https://docs.langchain.com/oss/javascript/langchain/messages)
+
+## createAgent 封装循环
+
+手写版本需要识别工具请求、按名称分派、追加结果、再次调用模型。`createAgent` 把这些动作放进运行时循环。模型返回没有工具请求的最终消息时，正常路径结束。错误、中断和运行限制也可能让调用提前返回或失败，因此页面要分别处理这些情况。 [Agents](https://docs.langchain.com/oss/javascript/langchain/agents)
+
+## 练习
+
+把用户问题改成「根据我的缓存笔记出题」。工具验收是返回 `[]`。Agent 验收是说明未找到笔记，不出现虚构的笔记 ID。如果模型改用了其他关键词，先检查轨迹，再判断是检索失败还是回答偏离。
+
+当工具从只读查询升级到保存计划时，程序还要决定谁能写、遇到错误怎么办、何时暂停让人确认。 [第 04 篇](/ai-agent/langchain-04-middleware/)

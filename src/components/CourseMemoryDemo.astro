@@ -1,0 +1,42 @@
+<section class="course-demo" data-memory-demo aria-label="线程与长期偏好演示">
+  <strong class="demo-title">换一个会话，会带走什么</strong>
+  <p class="demo-intro">用第 05 篇的固定数据对照。消息数仅统计用户消息，学习偏好保存在按用户划分的 Store 中。</p>
+  <div class="demo-controls">
+    <label>查看会话<select data-session>
+      <option value="same">learner-1 / today 续聊</option>
+      <option value="new">learner-1 / tomorrow 新线程</option>
+      <option value="other">learner-2 / today 另一用户</option>
+      <option value="restart">内存存储随进程重启</option>
+    </select></label>
+  </div>
+  <div class="demo-grid">
+    <div class="demo-panel">
+      <h3>线程中的消息</h3>
+      <span class="demo-value" data-message-count>2</span>
+      <output data-history aria-live="polite">包含「请复习数据库索引」和「我刚才那份呢」。</output>
+    </div>
+    <div class="demo-panel">
+      <h3>复习预算</h3>
+      <span class="demo-value" data-budget>15 min</span>
+      <output data-preference>读取 learner-1 / preferences。</output>
+    </div>
+  </div>
+</section>
+<script>
+  const cases = {
+    same: { count: '2', history: '包含「请复习数据库索引」和「我刚才那份呢」。', budget: '15 min', preference: '读取 learner-1 / preferences。' },
+    new: { count: '1', history: '只包含这次「安排新的复习」，没有 today 的消息。', budget: '15 min', preference: '仍然读取 learner-1 / preferences。' },
+    other: { count: '1', history: '只包含 learner-2 的消息。', budget: '5 min', preference: 'learner-2 没有已存偏好，使用默认值。' },
+    restart: { count: '0', history: 'MemorySaver 的内存数据已清空。', budget: '5 min', preference: 'InMemoryStore 也已清空，下次读取使用默认值。' },
+  };
+  for (const root of document.querySelectorAll<HTMLElement>('[data-memory-demo]')) {
+    const select = root.querySelector<HTMLSelectElement>('[data-session]')!;
+    select.addEventListener('change', () => {
+      const item = cases[select.value as keyof typeof cases];
+      root.querySelector('[data-message-count]')!.textContent = item.count;
+      root.querySelector('[data-history]')!.textContent = item.history;
+      root.querySelector('[data-budget]')!.textContent = item.budget;
+      root.querySelector('[data-preference]')!.textContent = item.preference;
+    });
+  }
+</script>

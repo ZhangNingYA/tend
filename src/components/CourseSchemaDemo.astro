@@ -1,0 +1,48 @@
+<section class="course-demo" data-schema-demo aria-label="结构化输出校验实验">
+  <strong class="demo-title">让同一个字段经过校验</strong>
+  <p class="demo-intro">修改 minutes 的值与类型，观察对象能否进入复习卡片。此实验在浏览器中执行相同的字段规则。</p>
+  <div class="demo-controls">
+    <label>minutes 的值<input data-value type="text" value="5" inputmode="decimal" /></label>
+    <label>字段类型<select data-type><option value="number">number</option><option value="string">string</option><option value="missing">缺少字段</option></select></label>
+  </div>
+  <div class="demo-grid">
+    <div class="demo-panel">
+      <h3>模型返回的对象</h3>
+      <pre data-json>{"{\n  \"title\": \"索引复习\",\n  \"minutes\": 5,\n  \"action\": \"解释写入成本\"\n}"}</pre>
+    </div>
+    <div class="demo-panel" data-result data-state="success">
+      <h3>应用校验</h3>
+      <output data-message aria-live="polite">通过。可以显示 5 分钟的复习卡片。</output>
+      <span class="demo-value" data-card>5 min</span>
+    </div>
+  </div>
+</section>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-schema-demo]')) {
+    const input = root.querySelector<HTMLInputElement>('[data-value]')!;
+    const type = root.querySelector<HTMLSelectElement>('[data-type]')!;
+    const payload = root.querySelector<HTMLElement>('[data-json]')!;
+    const panel = root.querySelector<HTMLElement>('[data-result]')!;
+    const message = root.querySelector<HTMLOutputElement>('[data-message]')!;
+    const card = root.querySelector<HTMLElement>('[data-card]')!;
+    function render() {
+      input.disabled = type.value === 'missing';
+      const minutes = type.value === 'number'
+        ? (input.value.trim() ? Number(input.value) : null)
+        : input.value;
+      const data = { title: '索引复习', ...(type.value === 'missing' ? {} : { minutes }), action: '解释写入成本' };
+      const valid = type.value === 'number' && typeof minutes === 'number'
+        && Number.isInteger(minutes) && minutes >= 1 && minutes <= 30;
+      payload.textContent = JSON.stringify(data, null, 2);
+      panel.dataset.state = valid ? 'success' : 'error';
+      card.hidden = !valid;
+      card.textContent = valid ? minutes + ' min' : '';
+      message.textContent = valid
+        ? `通过。可以显示 ${minutes} 分钟的复习卡片。`
+        : '拒绝。minutes 必须是 1 至 30 的整数，字段也不能缺失。';
+    }
+    input.addEventListener('input', render);
+    type.addEventListener('change', render);
+  }
+</script>

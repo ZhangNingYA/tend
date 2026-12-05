@@ -2,6 +2,7 @@
 import BaseHead from '../components/BaseHead.astro';
 import ModuleHeader from '../components/ModuleHeader.astro';
 import '../styles/site.css';
+import '../styles/course.css';
 
 interface Props {
   title: string;
@@ -11,10 +12,23 @@ interface Props {
   stack?: string[];
   module: 'ai-agent' | 'projects';
   moduleLabel: string;
+  headings?: { depth: number; slug: string; text: string }[];
 }
 
-const { title, description, pubDate, tags = [], stack = [], module, moduleLabel } = Astro.props;
+const { title, description, pubDate, tags = [], stack = [], module, moduleLabel, headings = [] } = Astro.props;
 const dateLabel = pubDate.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+const isCourse = Astro.url.pathname.startsWith('/ai-agent/langchain-');
+const coursePages = [
+  ['course', '课程总纲'],
+  ['01-framework', '01 框架'],
+  ['02-models', '02 模型'],
+  ['03-agent-loop', '03 Agent'],
+  ['04-middleware', '04 控制'],
+  ['05-memory', '05 记忆'],
+  ['06-rag', '06 RAG'],
+  ['07-architecture', '07 架构'],
+  ['08-project', '08 实战'],
+];
 ---
 
 <!doctype html>
@@ -29,7 +43,23 @@ const dateLabel = pubDate.toLocaleDateString('zh-CN', { year: 'numeric', month: 
         <p class="module-article-description">{description}</p>
         <div class="module-article-meta"><time datetime={pubDate.toISOString()}>{dateLabel}</time>{tags.map((tag) => <span class="module-tag">#{tag}</span>)}{stack.map((item) => <span class="module-tag">{item}</span>)}</div>
       </header>
-      <article class="module-article-body"><slot /></article>
+      <article class="module-article-body">
+        {isCourse && (
+          <>
+            <nav class="course-nav" aria-label="LangChain 课程章节">
+              {coursePages.map(([slug, label]) => {
+                const href = `/ai-agent/langchain-${slug}/`;
+                return <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>;
+              })}
+            </nav>
+            <details class="course-toc">
+              <summary>本篇目录</summary>
+              <ol>{headings.filter(({ depth }) => depth === 2).map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ol>
+            </details>
+          </>
+        )}
+        <slot />
+      </article>
     </main>
     <footer class="module-footer"><span>{moduleLabel} / Tend</span><a href={`/${module}/`}>返回模块首页 ↗</a></footer>
   </body>

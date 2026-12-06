@@ -1,8 +1,9 @@
+.module-article:has(.course-nav) { --article-width: 860px; }
+
 .module-article-body:has(.course-nav),
 .module-article-body:has(.course-nav) * { box-sizing: border-box; }
 
 .module-article-body:has(.course-nav) {
-  width: min(860px, 100%);
   font-family: 'Inter Variable', 'PingFang SC', system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.95;

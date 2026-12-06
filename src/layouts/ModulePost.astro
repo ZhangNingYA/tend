@@ -29,7 +29,7 @@ const courseSlug = Astro.url.pathname.replace('/ai-agent/langchain-', '').replac
   <head><BaseHead title={`${title} · ${moduleLabel}`} description={description} /></head>
   <body class:list={['site-page', 'module-page', module === 'projects' && 'module-projects']}>
     <ModuleHeader active={module} />
-    <main class="module-frame module-article">
+    <main class:list={['module-frame', 'module-article', module === 'ai-agent' && 'module-article-agent']}>
       <header class="module-article-head">
         <p class="module-kicker">{moduleLabel} / entry</p>
         <h1>{title}</h1>

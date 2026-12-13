@@ -1,0 +1,211 @@
+---
+title: 'Provider：统一模型接口的基本原理'
+description: '从 Provider 实例和模型实例出发，理解 AI SDK 如何通过适配器模式连接不同模型厂商。'
+pubDate: '2026-12-11'
+type: 'guide'
+status: 'published'
+stage: '01 / 模型交互'
+readingTime: '10 分钟阅读'
+tags:
+  - Provider
+  - 适配器模式
+  - 统一接口
+---
+
+## 01 · 先看问题从哪里开始
+
+如果直接调用不同模型厂商的 API，每个厂商都会有自己的请求地址、认证方式、模型名称、消息结构和响应格式。业务代码一旦直接依赖这些细节，切换模型就会牵动很多地方。
+
+```ts
+const response = await fetch('https://api.example.com/v1/chat', {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${API_KEY}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    model: 'example-model',
+    messages,
+  }),
+});
+```
+
+这段代码同时处理了业务请求和厂商协议。项目连接的模型越多，重复的请求构造、错误处理和响应解析就越多。
+
+## 02 · Provider 实例是什么
+
+Provider 实例可以理解为一个模型适配器工厂。它保存连接某个模型服务所需要的配置，例如 API Key、API 地址和默认请求选项，然后根据模型标识创建对应的模型实例。
+
+```ts
+import { createOpenAI } from '@ai-sdk/openai';
+
+const openai = createOpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
+```
+
+这里的 `openai` 就是一个 Provider 实例。它代表一组连接 OpenAI 服务的能力，但它本身还不是具体用于生成文本的模型。
+
+## 03 · 模型实例是什么
+
+通过 Provider 实例传入模型名称，可以得到一个模型实例。
+
+```ts
+const model = openai('gpt-4o-mini');
+```
+
+模型实例描述了具体要使用的模型，以及这个模型应当如何通过对应 Provider 发起请求。上层生成逻辑只需要接收这个模型实例，不需要知道请求地址、请求头和响应格式。
+
+```ts
+import { generateText } from 'ai';
+
+const result = await generateText({
+  model,
+  prompt: '解释 Provider 和模型实例的区别',
+});
+
+console.log(result.text);
+```
+
+`generateText` 关注的是生成任务。Provider 负责适配服务，模型实例负责指向具体模型，这三者的职责被拆开了。
+
+## 04 · 适配器模式解决了什么问题
+
+适配器模式的核心是为不同接口提供统一的使用方式。每个 Provider 适配器负责把 AI SDK 的统一输入转换为目标厂商需要的请求，再把厂商返回的结果转换回统一的模型结果。
+
+```text
+统一调用方式
+      │
+      ├── OpenAI Provider  ── OpenAI API
+      ├── Anthropic Provider ── Claude API
+      └── Google Provider  ── Gemini API
+```
+
+业务层依赖统一接口，厂商差异被放在适配器内部。新增模型厂商时，主要工作集中在新的 Provider 适配器中，不需要重写所有生成、工具调用和流式响应的业务代码。
+
+## 05 · 统一模型接口的边界
+
+统一接口可以抽象共同能力，例如文本生成、流式输出、消息输入和工具调用。它不能消除模型之间真实存在的差异。
+
+- 不同模型支持的上下文长度不同。
+- 不同模型对工具调用和结构化输出的支持程度不同。
+- 不同 Provider 的认证、计费和错误类型不同。
+- 同一个参数在不同模型上的效果可能不同。
+
+因此，统一接口负责降低接入成本，模型选择和业务策略仍然需要由应用自己决定。
+
+## 06 · 这一层封装了哪些逻辑
+
+Provider 通常会替开发者处理几类重复工作。
+
+1. 创建符合统一接口的模型实例。
+2. 把统一消息转换成厂商请求格式。
+3. 处理认证信息和请求地址。
+4. 把厂商响应转换成统一结果。
+5. 处理流式响应中的分段数据和基础错误。
+
+重试策略、超时、权限、成本控制和业务级错误提示，仍然需要在应用层明确设计。
+
+## 07 · 目前的理解
+
+Provider 实例负责连接一类模型服务，模型实例负责指向一个具体模型，适配器负责翻译两套接口之间的差异，统一模型接口负责让上层代码使用一致的调用方式。
+
+## 08 · Provider 的创建与配置
+
+前面的示例使用了默认配置。实际项目通常会在创建 Provider 时传入 API Key、Base URL 和自定义请求头。
+
+```ts
+import { createOpenAI } from '@ai-sdk/openai';
+
+const openai = createOpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+  baseURL: process.env.OPENAI_BASE_URL,
+  headers: {
+    'X-Application-Name': 'personal-assistant',
+  },
+});
+
+const model = openai('gpt-4o-mini');
+```
+
+`apiKey` 用于认证模型服务。它应该来自环境变量或密钥管理系统，不应该直接写进代码或提交到仓库。
+
+`baseURL` 用于改变请求的基础地址。默认情况下，OpenAI Provider 会连接 OpenAI 的接口。配置自定义地址后，请求会发送到新的服务端点，适合网关、代理服务或内部转发服务。
+
+`headers` 用于补充请求头，例如项目标识、租户信息或网关需要的认证字段。Provider 会把这些请求级配置带到后续创建的模型实例中。
+
+### 使用 OpenAI 兼容接口
+
+很多模型服务都提供 OpenAI 兼容接口。它们接受相近的请求格式，因此可以使用 `createOpenAI` 创建一个指向兼容服务的 Provider。
+
+```ts
+const compatible = createOpenAI({
+  apiKey: process.env.COMPATIBLE_API_KEY,
+  baseURL: 'https://api.example.com/v1',
+});
+
+const model = compatible('provider-model-name');
+```
+
+这段配置复用了 OpenAI Provider 的请求适配逻辑。兼容接口只代表请求协议相近，实际模型能力、错误格式、工具调用支持和参数名称仍然需要查阅服务商文档。
+
+### 配置应该放在哪一层
+
+Provider 配置适合集中放在服务端模块中，再把创建好的模型实例传给业务函数。
+
+```ts
+// server/models.ts
+export const chatModel = openai('gpt-4o-mini');
+```
+
+这样 API Key 和请求配置不会进入浏览器代码，业务层也不需要重复创建 Provider。不同环境可以通过环境变量切换地址和模型，而不必修改调用逻辑。
+
+## 09 · 统一接口与模型能力差异
+
+统一接口解决的是调用方式的一致性。它可以让不同模型都被传给 `generateText`，但不能让所有模型拥有相同的上下文长度、推理能力、工具调用能力和响应速度。
+
+```ts
+const result = await generateText({
+  model,
+  prompt: '整理今天的待办事项',
+});
+```
+
+这段代码的形状可以保持一致，执行结果却可能不同。一个模型支持视觉输入，另一个模型只支持文本。一个模型可以稳定地产生结构化工具参数，另一个模型可能需要更严格的提示词和校验。
+
+应用因此需要同时维护两层信息。
+
+- 通用能力使用 AI SDK 的统一参数表达。
+- 厂商专属能力通过 Provider 的扩展选项表达。
+
+## 10 · `providerOptions` 的作用
+
+`providerOptions` 是传递 Provider 专属参数的入口。它允许应用在保留统一调用方式的同时，为某一个 Provider 设置额外选项。
+
+```ts
+const result = await generateText({
+  model,
+  prompt: '用简洁的步骤解释这个概念',
+  providerOptions: {
+    openai: {
+      reasoningEffort: 'low',
+    },
+  },
+});
+```
+
+`openai` 这个键对应 Provider 的标识，里面的字段由 OpenAI Provider 负责解释。换成其他 Provider 时，键名和可用字段也会变化。
+
+因此，`providerOptions` 适合使用模型厂商提供的高级能力，例如推理强度、缓存策略、服务等级或特定响应设置。它不是跨 Provider 的通用参数，使用前需要确认当前适配器支持哪些字段。
+
+## 11 · 为什么不把所有参数都统一起来
+
+如果 SDK 只保留最小的共同参数，接口会比较稳定，但模型的特色能力无法使用。如果把每个厂商的所有参数都放进统一接口，接口会变得庞大，也会让不同 Provider 之间产生大量无效字段。
+
+`providerOptions` 把这两类需求分开。通用能力进入统一接口，差异能力留在对应 Provider 的命名空间中。业务代码可以在大部分场景保持可移植，需要专属能力时再明确承担 Provider 依赖。
+
+## 12 · 本节小结
+
+Provider 的创建阶段决定了连接哪个服务，以及如何认证和发送请求。模型实例代表具体模型，统一接口负责承载共同能力，`providerOptions` 则为模型差异保留扩展空间。
+
+下一步可以进入 `generateText` 和 `streamText`，观察这些模型实例如何被文本生成 API 使用。

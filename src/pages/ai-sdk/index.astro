@@ -1,0 +1,69 @@
+---
+import { getCollection } from 'astro:content';
+import BaseHead from '../../components/BaseHead.astro';
+import ModuleHeader from '../../components/ModuleHeader.astro';
+import { SITE_TITLE } from '../../consts';
+import '../../styles/site.css';
+
+const stageOrder = ['00 / 开始之前', '01 / 模型交互', '02 / 核心能力', '03 / Agent 开发', '04 / 复杂 Agent 设计', '05 / 前后端集成', '06 / 工程化'];
+const entries = (await getCollection('aiSdk')).sort((a, b) => {
+  const stageDifference = stageOrder.indexOf(a.data.stage) - stageOrder.indexOf(b.data.stage);
+  if (stageDifference !== 0) return stageDifference;
+  return a.data.pubDate.valueOf() - b.data.pubDate.valueOf();
+});
+const grouped = stageOrder
+  .map((stage) => ({ stage, entries: entries.filter((entry) => entry.data.stage === stage) }))
+  .filter((group) => group.entries.length > 0);
+const dateLabel = (date: Date) => date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head><BaseHead title={`AI SDK · ${SITE_TITLE}`} description="AI SDK 模型交互、结构化输出、工具调用和 Agent 实验。" /></head>
+  <body class="site-page module-page module-ai-sdk">
+    <ModuleHeader active="ai-sdk" />
+    <main class="module-frame module-ai-sdk-home">
+      <header class="module-hero">
+        <div>
+          <p class="module-kicker">AI SDK / experiments</p>
+          <h1>AI <em>SDK</em></h1>
+          <p class="module-hero-lede">从 Provider 到 Agent Loop，用可运行的 TypeScript 实验理解模型应用的每一层。</p>
+        </div>
+        <div class="module-hero-count"><strong>{String(entries.length).padStart(2, '0')}</strong> notes</div>
+      </header>
+
+      <section class="ai-sdk-groups" aria-label="AI SDK 笔记">
+        {grouped.map((group) => (
+          <section class="ai-sdk-group" aria-labelledby={`ai-sdk-${group.stage}`}>
+            <header class="ai-sdk-group-head">
+              <h2 id={`ai-sdk-${group.stage}`}>{group.stage}</h2>
+              <span>{group.entries.length} 篇</span>
+            </header>
+            <div class="module-list">
+              {group.entries.map((entry, index) => (
+                <a class="module-entry" href={`/ai-sdk/${entry.id}/`}>
+                  <div>
+                    <div class="module-entry-meta">
+                      <span class="module-entry-type">{String(index + 1).padStart(2, '0')}</span>
+                      <span>{dateLabel(entry.data.pubDate)}</span>
+                    </div>
+                    <p class="module-entry-title">{entry.data.title}</p>
+                    <p>{entry.data.description}</p>
+                  </div>
+                  <div class="module-entry-footer">
+                    <span class="module-tags">
+                      {entry.data.experimentCount && <span class="module-tag">实验 {entry.data.experimentCount} 个</span>}
+                      {entry.data.tags.map((tag) => <span class="module-tag">#{tag}</span>)}
+                    </span>
+                    <span>↗</span>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </section>
+        ))}
+      </section>
+    </main>
+    <footer class="module-footer"><span>AI SDK / Tend</span><a href="/">回到首页 ↗</a></footer>
+  </body>
+</html>

@@ -10,7 +10,7 @@ export function splitCommentSentences(value: string): CommentSentence[] {
   if (!normalized) return [];
 
   const matches = normalized.match(sentencePattern) ?? [normalized];
-  const sentences = [];
+  const sentences: string[] = [];
   matches.forEach((match) => {
     const text = match.trim();
     if (!text) return;

@@ -1,0 +1,272 @@
+---
+title: '工具调用：从 tool 定义到多步骤 Agent Loop'
+description: '用可运行实验理解工具 schema、execute、toolChoice、生命周期回调、stopWhen 和工具错误在多步骤生成中的位置。'
+pubDate: '2026-12-13'
+type: 'guide'
+status: 'published'
+stage: '02 / 核心能力'
+readingTime: '30 分钟阅读'
+experimentDir: 'examples/ai-sdk/tool-calling/'
+experimentCount: '5'
+verified: '已验证 01、02、03、04'
+tags:
+  - tool calling
+  - Agent Loop
+  - execute
+  - toolChoice
+---
+
+## 01 · 这一节要解决什么问题
+
+普通文本生成只需要模型返回文字。事务管理 Agent 还需要查询任务、读取日历、保存记录和调用外部服务。工具调用把“模型决定下一步”和“应用执行实际函数”连接起来。
+
+本组实验使用一个内存函数模拟业务服务。函数本身不访问数据库，因此可以专注观察 AI SDK 发送的工具参数、执行时机、工具结果和后续模型步骤。
+
+工具调用的完整过程可以画成下面的循环：
+
+```text
+用户请求
+  ↓
+模型选择工具并生成结构化参数
+  ↓
+AI SDK 校验参数
+  ↓
+应用执行 execute
+  ↓
+工具结果回到模型上下文
+  ↓
+模型生成最终文本，或继续调用另一个工具
+```
+
+模型只负责提出工具调用。是否真的执行、执行函数能访问哪些资源、错误如何记录，都由应用控制。
+
+## 02 · 一个工具由哪些部分组成
+
+`tool` 至少包含描述、输入 schema 和执行函数：
+
+```ts
+import { tool } from 'ai';
+import { z } from 'zod';
+
+const getTask = tool({
+  description: '根据任务编号查询任务。',
+  inputSchema: z.object({
+    taskId: z.string().describe('任务编号，例如 task-001'),
+  }),
+  execute: async ({ taskId }) => {
+    return {
+      taskId,
+      status: 'in_progress',
+      nextAction: '完成 streamText 实验',
+    };
+  },
+});
+```
+
+`description` 会帮助模型判断什么时候使用工具。`inputSchema` 同时描述调用参数并校验模型生成的输入。`execute` 是应用真正执行的函数，它可以调用数据库、HTTP API 或本地服务。
+
+`execute` 返回的值会成为工具结果。返回值应当是后续模型真正需要的信息，避免把内部凭证、无关字段和过大的原始响应全部传回上下文。
+
+## 03 · 第一个基础工具调用
+
+`01-basic-tool.ts` 注册工具并调用 `generateText`：
+
+```ts
+const result = await generateText({
+  model: createModel(),
+  tools: { getTask },
+  stopWhen: isStepCount(3),
+  prepareStep({ stepNumber }) {
+    if (stepNumber === 0) {
+      return { toolChoice: { type: 'tool', toolName: 'getTask' } };
+    }
+
+    return { toolChoice: 'auto' };
+  },
+  prompt: '请查询 task-001 的任务状态，并用一句话告诉我下一步行动。',
+});
+```
+
+结果中最重要的字段有：
+
+```ts
+console.log(result.text);
+console.log(result.toolCalls);
+console.log(result.toolResults);
+console.log(result.steps.length);
+```
+
+当前配置使用 `gpt-6-luna` 和 Responses API，已经实际观察到两步结果。第一步包含 `getTask` 调用和本地函数返回值，第二步生成最终中文回答。
+
+运行：
+
+```powershell
+.\tools.ps1 01
+```
+
+也可以进入实验目录后运行：
+
+```powershell
+Set-Location examples/ai-sdk/tool-calling
+npx tsx 01-basic-tool.ts
+```
+
+## 04 · 为什么 `toolChoice` 要按步骤设置
+
+`toolChoice` 可以强制模型调用某一个工具。它适合让教学实验稳定进入工具流程，也适合某些必须调用内部函数的业务步骤。
+
+如果在 `generateText` 顶层一直设置：
+
+```ts
+toolChoice: { type: 'tool', toolName: 'getTask' }
+```
+
+这个设置会继续影响工具结果之后的模型请求。模型已经拿到工具结果并准备输出普通文本时，SDK 仍会要求它再次调用 `getTask`，容易出现“没有调用 required tool”的错误。
+
+实验使用 `prepareStep` 只在第 0 步强制工具调用，后续步骤返回 `toolChoice: 'auto'`。这是多步骤 Agent Loop 中的重要配置方式。
+
+如果业务只需要工具结果，不需要最终文本，也可以使用 `stopWhen: hasToolCall('getTask')` 在工具调用完成后停止。学习阶段使用 `isStepCount(3)` 更容易观察工具调用和最终回答两个步骤。
+
+## 05 · `stopWhen` 如何限制 Agent Loop
+
+只要工具执行后仍允许模型继续生成，`generateText` 就可能进入下一步。`stopWhen` 为循环设置停止条件：
+
+```ts
+import { hasToolCall, isStepCount } from 'ai';
+
+stopWhen: isStepCount(3)
+```
+
+`isStepCount(3)` 表示最多执行三次模型步骤。`hasToolCall('getTask')` 表示观察到指定工具调用后停止。生产代码还可以根据业务状态编写更具体的停止条件。
+
+步骤上限需要和工具权限一起设计。上限过大可能产生重复调用和额外费用。上限过小可能在工具结果返回后没有机会生成最终答复。
+
+## 06 · 生命周期回调和可观测性
+
+`02-tool-events.ts` 使用两个回调记录工具执行：
+
+```ts
+const result = await generateText({
+  model: createModel(),
+  tools: { listTasks },
+  onToolExecutionStart({ toolCall }) {
+    console.log(toolCall.toolName, toolCall.input);
+  },
+  onToolExecutionEnd({ toolCall, toolOutput }) {
+    console.log(toolCall.toolName, toolOutput);
+  },
+});
+```
+
+`onToolExecutionStart` 适合记录工具名称、脱敏后的参数和 trace id。`onToolExecutionEnd` 适合记录执行耗时、成功结果和错误状态。日志中不要直接保存密码、访问令牌和完整个人数据。
+
+运行：
+
+```powershell
+.\tools.ps1 02
+```
+
+当前运行结果已经观察到工具开始、参数、工具结束、工具输出和最终建议五个阶段。工具回调记录执行过程，`result.steps` 保存整个模型步骤结果，两者服务于不同的观察角度。
+
+## 07 · 工具错误在哪里
+
+`03-tool-error.ts` 的 `execute` 主动抛出异常：
+
+```ts
+execute: async ({ date }) => {
+  throw new Error(`日历服务暂时不可用，无法查询 ${date}`);
+},
+```
+
+工具执行失败后，AI SDK 仍然可以把错误作为下一步上下文的一部分，让模型向用户解释发生了什么。这个实验设置 `maxRetries: 0`，避免重复执行一个必然失败的函数。
+
+运行：
+
+```powershell
+.\tools.ps1 03
+```
+
+成功工具通常出现在 `result.toolResults`。失败工具会在对应步骤的 `content` 中出现 `tool-error`，所以错误实验同时打印：
+
+```ts
+result.toolResults;
+result.steps[0].content;
+```
+
+当前 Provider 的真实输出中，`toolResults` 是空数组，第一步 `content` 包含 `tool-call` 和 `tool-error`，第二步是模型解释错误的文本。错误对象在某些兼容服务中可能不会保留完整堆栈，应用需要在 `execute` 内部记录自己的可观测信息。
+
+## 08 · Provider 能力差异
+
+工具调用依赖模型服务支持工具 schema 和工具调用响应。AI SDK 可以统一 TypeScript API，但不能让一个不支持工具调用的模型自动获得这项能力。
+
+排查工具实验时依次检查：
+
+1. Provider 使用的 wire API 是否支持工具调用。
+2. 模型是否支持 function calling 或等价能力。
+3. `inputSchema` 是否足够简单，字段描述是否清楚。
+4. `toolChoice` 是否只在需要的步骤生效。
+5. `stopWhen` 是否给工具结果之后的回答留下步骤。
+
+实验使用的兼容接口已经完成这三类运行验证：
+
+| 实验 | 结果 |
+|---|---|
+| `01-basic-tool.ts` | 工具参数、执行结果和最终文本均已观察 |
+| `02-tool-events.ts` | 开始回调、结束回调和最终建议均已观察 |
+| `03-tool-error.ts` | `tool-error` 内容和错误解释均已观察 |
+
+## 09 · 全部文件和启动方式
+
+| 编号 | 文件 | 学习目标 |
+|---|---|---|
+| `00` | `00-config-check.ts` | 检查配置，不调用模型 |
+| `01` | `01-basic-tool.ts` | 完成一次基础工具调用 |
+| `02` | `02-tool-events.ts` | 记录工具执行生命周期 |
+| `03` | `03-tool-error.ts` | 观察工具错误传播 |
+| `04` | `04-multi-step-agent.ts` | 编排多个工具和最终总结 |
+
+根目录最短命令：
+
+```powershell
+.\tools.ps1 00
+.\tools.ps1 01
+.\tools.ps1 02
+.\tools.ps1 03
+.\tools.ps1 04
+```
+
+## 10 · 从工具调用进入 Agent
+
+工具调用是 Agent Loop 的执行基础。`04` 已经加入两个互相配合的工具，后续可以继续增加 `listTasks` 和 `updateTask`，再通过 `stopWhen` 控制循环上限。
+
+设计工具时先明确四件事：输入是否最小、执行是否幂等、失败是否可恢复、结果是否足够支持下一步决策。模型可以提出动作，应用仍然需要根据权限和业务状态决定是否执行。
+
+## 11 · 多工具 Agent Loop
+
+`04-multi-step-agent.ts` 使用 `getTask` 和 `markTaskDone` 串联一个最小工作流：
+
+```powershell
+.\tools.ps1 04
+```
+
+实验由应用显式编排三次调用，让前两步有明确顺序：
+
+```ts
+const readResult = await generateText({
+  model: createModel(),
+  tools: { getTask },
+  toolChoice: { type: 'tool', toolName: 'getTask' },
+  stopWhen: isStepCount(1),
+});
+
+const updateResult = await generateText({
+  model: createModel(),
+  tools: { markTaskDone },
+  toolChoice: { type: 'tool', toolName: 'markTaskDone' },
+  stopWhen: isStepCount(1),
+});
+```
+
+第一个工具返回任务对象后，应用把经过权限过滤的结果交给第二次调用，第二个工具更新共享状态。更新完成后，第三次普通文本调用生成总结。这个过程展示了 Agent Loop 的三个核心阶段：读取上下文、执行动作、生成反馈。
+
+实验使用内存对象模拟存储，因此每次运行都会从 `in_progress` 开始。当前兼容接口在同一个 Responses 多步骤上下文中切换两个工具时可能返回 `Bad Gateway`，独立调用可以把错误边界放在每个工具步骤。真实应用需要在工具内部实现权限检查、并发控制、幂等键和数据库事务。

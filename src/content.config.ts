@@ -24,6 +24,24 @@ const aiAgent = defineCollection({
     }),
 });
 
+const aiSdk = defineCollection({
+    loader: glob({ base: './src/content/ai-sdk', pattern: '**/*.{md,mdx}' }),
+    schema: z.object({
+        title: z.string(),
+        description: z.string(),
+        pubDate: z.coerce.date(),
+        type: z.enum(['guide', 'note', 'experiment']).default('guide'),
+        status: z.enum(['seed', 'in-progress', 'published']).default('published'),
+        stage: z.string(),
+        readingTime: z.string(),
+        experimentDir: z.string().optional(),
+        experimentCount: z.string().optional(),
+        verified: z.string().optional(),
+        tags: z.array(z.string()).default([]),
+        featured: z.boolean().default(false),
+    }),
+});
+
 const projects = defineCollection({
     loader: glob({ base: './src/content/projects', pattern: '**/*.{md,mdx}' }),
     schema: z.object({
@@ -36,4 +54,4 @@ const projects = defineCollection({
     }),
 });
 
-export const collections = { games, aiAgent, projects };
+export const collections = { games, aiAgent, aiSdk, projects };

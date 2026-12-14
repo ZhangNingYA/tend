@@ -70,7 +70,7 @@ const noteGroups = Array.from(new Set(notes.map((note) => String(note.stage ?? '
           </header>
           <nav class="article-index-list" aria-label={`${group.stage} 文章目录`}>
             {group.notes.map((note, groupIndex) => (
-              <a class="article-index-item" href={`/ai-sdk/notes/${note.slug}`}>
+              <a class="article-index-item" href={`/ai-sdk/${note.slug}`}>
                 <span class="tile-number">{String(groupIndex + 1).padStart(2, '0')}</span>
                 <span class="article-index-title">
                   <strong>{note.title}</strong>

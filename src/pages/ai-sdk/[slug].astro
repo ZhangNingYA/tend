@@ -126,7 +126,7 @@ const experimentCommand = experimentDir.includes('generate-text')
       </aside>
     </div>
     {nextNote && (
-      <a class="article-next" href={`/ai-sdk/notes/${nextNote.slug}`}>
+      <a class="article-next" href={`/ai-sdk/${nextNote.slug}`}>
         <span>下一篇笔记</span>
         <strong>{nextNote.note.frontmatter.title}</strong>
         <span aria-hidden="true">↗</span>

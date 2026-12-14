@@ -1,0 +1,170 @@
+---
+title: '结构化输出：用 Output.object 得到可校验数据'
+description: '从普通文本过渡到 Zod schema、数组、枚举和业务校验，理解 AI SDK v7 的推荐结构化输出写法。'
+date: '2026-12-13'
+stage: '02 / 核心能力'
+readingTime: '25 分钟阅读'
+experimentDir: 'examples/ai-sdk/structured-output/'
+experimentCount: '4'
+verified: '已验证 01、02、03'
+tags:
+  - Output.object
+  - Zod
+  - 结构化输出
+  - 数据校验
+---
+
+## 01 · 为什么需要结构化输出
+
+模型输出一段自然语言时，人可以阅读，程序却需要额外解析。任务管理 Agent 通常需要明确的标题、优先级和下一步行动，适合直接得到对象：
+
+```json
+{
+  "title": "整理报销材料",
+  "priority": "high",
+  "nextAction": "补齐发票附件"
+}
+```
+
+结构化输出把数据形状写成 schema，并让 SDK 负责生成约束和解析结果。应用拿到 `result.output` 后可以直接访问字段，同时继续做业务层校验。
+
+## 02 · AI SDK v7 的推荐写法
+
+当前项目安装的是 `ai@7.1.4`。推荐使用 `generateText` 配合 `Output.object`：
+
+```ts
+import { generateText, Output } from 'ai';
+import { z } from 'zod';
+
+const taskSchema = z.object({
+  title: z.string(),
+  priority: z.enum(['low', 'medium', 'high']),
+  nextAction: z.string(),
+});
+
+const result = await generateText({
+  model: createModel(),
+  output: Output.object({ schema: taskSchema }),
+  prompt: '把“明天下午整理报销材料”整理成一个任务对象。',
+});
+
+console.log(result.output.title);
+```
+
+旧的 `generateObject` 在当前版本仍可能工作，但运行时会输出弃用警告。实验已经迁移到 `Output.object`，避免把旧 API 当成新项目的首选写法。
+
+## 03 · Zod schema 做了什么
+
+下面的 schema 同时表达字段类型、允许值和文字提示：
+
+```ts
+const planSchema = z.object({
+  goal: z.string(),
+  tasks: z.array(z.object({
+    title: z.string(),
+    priority: z.enum(['low', 'medium', 'high']),
+  })).min(3).max(3),
+});
+```
+
+`z.string()` 约束字符串，`z.enum` 约束有限集合，`z.array` 约束数组元素结构，`min` 和 `max` 约束数量。字段上的 `describe` 会帮助模型理解字段含义。
+
+schema 校验的是数据形状。它可以保证 `priority` 是允许的枚举值，却不能判断任务是否真的属于当前用户、日期是否合理或用户是否有权限修改。
+
+## 04 · 基础对象实验
+
+`01-basic-object.ts` 把一条自然语言任务转换为对象：
+
+```powershell
+.\structured.ps1 01
+```
+
+运行后观察三个字段和 `printUsage` 输出。`result.output` 已经是通过 schema 解析的对象，不需要手动使用 `JSON.parse`。
+
+当前配置使用 `gpt-6-luna` 和 Responses API，实验已经成功返回任务标题、优先级和下一步行动。
+
+## 05 · 数组和枚举实验
+
+`02-array-and-enum.ts` 要求模型生成正好三个任务：
+
+```powershell
+.\structured.ps1 02
+```
+
+这个实验同时观察数组元素的嵌套结构、枚举字段和数组数量约束。模型输出内容可能因采样而变化，但每个元素都需要符合 schema 才能得到 `result.output`。
+
+结构化输出失败时，应用需要记录原始错误并决定是否重新请求、降级为文本，或提示用户补充输入。不能只把解析失败吞掉后继续写入数据库。
+
+## 06 · schema 校验和业务校验
+
+`03-schema-validation.ts` 先要求三个字段存在，再使用第二个 schema 表达“任务必须是 medium 或 high 优先级”：
+
+```ts
+const urgentTaskSchema = taskSchema.refine(
+  (task) => task.priority !== 'low',
+  '这个实验要求任务优先级为 medium 或 high',
+);
+
+const validation = urgentTaskSchema.safeParse(result.output);
+```
+
+`generateText` 的 `Output.object` 负责第一层结构化解析。`safeParse` 负责第二层业务判断。第二层失败不一定是模型调用失败，也可能是业务规则拒绝了一个结构正确的对象。
+
+运行：
+
+```powershell
+.\structured.ps1 03
+```
+
+实验会打印通过或未通过的结果。真实项目可以根据失败原因进入人工确认、重新生成或待处理队列。
+
+## 07 · 结果字段和错误边界
+
+结构化结果仍然保留普通文本生成中的通用字段：
+
+```ts
+result.output;
+result.finishReason;
+result.steps;
+result.usage;
+```
+
+`output` 是解析后的对象。`finishReason` 表示模型调用如何结束。`steps` 可以帮助排查多步骤生成。`usage` 用于记录 token 成本。
+
+schema 解析失败通常会让调用抛出错误。调用方应使用 `try/catch` 记录请求上下文，并限制自动重试次数。重试前需要确认失败来自暂时性网络问题，还是来自稳定的 schema、模型能力或输入问题。
+
+## 08 · 和普通 JSON 提示词的差异
+
+只在 prompt 中写“请返回 JSON”无法保证字段存在、枚举正确或数组数量满足要求。`Output.object` 让 schema 进入 SDK 的统一调用流程，并将返回值转换为类型化对象。
+
+这仍然不代表对象可以跳过业务检查。进入数据库、触发写操作或发送通知前，应用应继续检查权限、资源存在性、字段范围和状态转换是否合法。
+
+## 09 · 全部文件和启动方式
+
+| 编号 | 文件 | 学习目标 |
+|---|---|---|
+| `00` | `00-config-check.ts` | 检查配置，不调用模型 |
+| `01` | `01-basic-object.ts` | 生成基础对象 |
+| `02` | `02-array-and-enum.ts` | 生成数组和枚举字段 |
+| `03` | `03-schema-validation.ts` | 增加业务规则校验 |
+
+根目录启动：
+
+```powershell
+.\structured.ps1 00
+.\structured.ps1 01
+.\structured.ps1 02
+.\structured.ps1 03
+```
+
+也可以使用 npm 脚本：
+
+```powershell
+npm run example:structured-output:basic
+npm run example:structured-output:array
+npm run example:structured-output:validation
+```
+
+## 10 · 下一步连接工具调用
+
+结构化输出可以用于解析用户意图，工具调用可以执行意图。一个事务 Agent 可以先把用户输入解析为任务对象，再决定调用 `createTask` 或 `updateTask`。两个实验目录共用 Provider 配置和运行辅助函数，适合连续对照学习。

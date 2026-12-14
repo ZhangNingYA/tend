@@ -1,0 +1,521 @@
+---
+title: '文本生成：从 generateText 到可验证实验'
+description: '通过一组可以反复运行的 TypeScript 实验，理解 generateText 的输入、请求流程、参数、结果、错误和 Provider 差异。'
+date: '2026-12-12'
+stage: '01 / 模型交互'
+readingTime: '25 分钟阅读'
+experimentDir: 'examples/ai-sdk/generate-text/'
+experimentCount: '13'
+verified: '已验证 00-12'
+tags:
+  - generateText
+  - streamText
+  - 文本生成
+---
+
+## 01 · 这一节要解决什么问题
+
+调用一次模型看起来只需要几行代码：准备模型、传入 prompt、等待结果、读取文本。但真实应用还需要回答更多问题：
+
+- 输入应该使用 `prompt` 还是 `messages`？
+- `system` 放什么内容？
+- `temperature` 和 `maxOutputTokens` 真的会对当前模型生效吗？
+- `result.text` 之外还应该检查什么？
+- 模型错误、网络错误、超时和主动取消如何区分？
+- Provider 不支持某个参数时，AI SDK 会如何处理？
+
+这组实验把每个问题拆成一个 TypeScript 文件。每个文件都有明确的学习目标、运行命令和观察字段，实验结果需要结合当前模型和 Provider 解释。
+
+## 02 · `generateText` 的基本心智模型
+
+一次 `generateText` 调用可以分成六个阶段：
+
+```text
+应用准备模型和输入
+        ↓
+AI SDK 标准化 prompt、messages 和调用参数
+        ↓
+Provider 把统一输入转换成目标接口的请求
+        ↓
+模型服务生成响应
+        ↓
+Provider 把响应转换成统一结果
+        ↓
+应用读取 text、usage、finishReason 和其他字段
+```
+
+每一层负责不同工作：
+
+- 应用层决定任务、上下文、模型和业务规则。
+- AI SDK 负责统一调用形状和结果类型。
+- Provider 负责认证、请求地址、协议转换和厂商字段。
+- 模型服务负责实际生成内容。
+
+`generateText` 解决的是“等待一次完整文本结果”的调用问题。它不会替应用决定任务是否安全、结果是否符合业务规则，或者错误后是否应该重试。
+
+## 03 · 项目中的配置和第一次运行
+
+实验代码位于：
+
+```text
+examples/ai-sdk/generate-text/
+```
+
+模型配置放在项目根目录的 `.env`。当前项目使用 OpenAI 兼容接口和 Responses API：
+
+```text
+OPENAI_API_KEY=你的密钥
+OPENAI_BASE_URL=https://api.example.com/v1
+OPENAI_MODEL=你的模型名称
+OPENAI_WIRE_API=responses
+```
+
+`.env` 会被 Git 忽略。源码只读取环境变量，不保存密钥。
+
+配置检查不会调用模型：
+
+```powershell
+.\run.ps1 00
+```
+
+从项目根目录执行上面的命令会运行 `00-config-check.ts`。进入实验目录后，也可以执行同一个启动器：
+
+```powershell
+Set-Location examples/ai-sdk/generate-text
+.\run.ps1 00
+```
+
+启动器使用数字选择实验，因此学习时只需要记住编号。直接运行文件仍然可用：
+
+```powershell
+npx tsx 01-basic.ts
+```
+
+## 04 · 最小的 `generateText` 调用
+
+`01-basic.ts` 是本组实验的起点：
+
+```ts
+import { generateText } from 'ai';
+import { createModel } from './shared.js';
+
+const result = await generateText({
+  model: createModel(),
+  prompt: '用一句话解释什么是 AI SDK。',
+});
+
+console.log(result.text);
+```
+
+调用中有三个关键对象：
+
+- `model` 是 Provider 创建的模型实例，包含模型名称和请求配置。
+- `prompt` 是本轮要交给模型的文本。
+- `result` 是 `generateText` 返回的完整结果对象。
+
+`generateText` 返回 Promise，因此需要使用 `await`。Promise 成功完成只说明调用过程没有抛出异常。回答是否自然结束，还需要检查 `finishReason`。
+
+运行：
+
+```powershell
+.\run.ps1 01
+```
+
+先观察 `result.text`，再观察实验末尾的 token 用量。第一步确认文本结果，第二步确认 Provider 是否返回了使用量。
+
+## 05 · `system`、`prompt` 和 `messages`
+
+### `system`
+
+`system` 用于描述模型在本次任务中的行为规则，例如角色、语气、输出格式和约束。
+
+```ts
+const model = createModel();
+
+const result = await generateText({
+  model,
+  system: '你是一名 TypeScript 教师，请使用简短的中文。',
+  prompt: '解释 generateText 和 streamText 的区别。',
+});
+```
+
+它适合放任务级规则。用户正在询问的具体内容仍然应该放在 `prompt` 或 `messages` 中。
+
+### `prompt`
+
+`prompt` 是一段简单文本，适合一次性、单轮的输入：
+
+```ts
+const model = createModel();
+
+const result = await generateText({
+  model,
+  prompt: '列出三个学习 AI SDK 的建议。',
+});
+```
+
+### `messages`
+
+`messages` 是带角色的消息列表，适合表达多轮上下文：
+
+```ts
+const model = createModel();
+
+const result = await generateText({
+  model,
+  messages: [
+    { role: 'user', content: '我正在学习 AI SDK 的文本生成。' },
+    { role: 'assistant', content: '可以先从 generateText 开始。' },
+    { role: 'user', content: '那我应该如何判断一次调用是否完成？' },
+  ],
+});
+```
+
+`prompt` 和 `messages` 表达的是两种输入形式，一次调用中选择其中一种。`messages` 的价值在于保存角色关系和历史顺序，后续可以继续追加新消息。
+
+运行对照实验：
+
+```powershell
+.\run.ps1 03
+.\run.ps1 05
+```
+
+`03` 观察真实的多轮上下文，`05` 使用同一个任务对照 `prompt` 和一条 user message。两次输出不需要完全相同，模型生成具有随机性，实验重点是输入结构和用量变化。
+
+## 06 · 常用参数的职责
+
+| 参数 | 作用 | 观察重点 |
+|---|---|---|
+| `system` | 描述角色和规则 | 模型是否遵循输出要求 |
+| `prompt` | 提供单轮文本输入 | 适合一次性任务 |
+| `messages` | 表达带角色的上下文 | 适合多轮对话 |
+| `temperature` | 控制采样随机性 | 当前模型是否支持 |
+| `maxOutputTokens` | 设置输出上限 | 是否真的发生截断 |
+| `maxRetries` | 设置失败后的重试次数 | 底层请求次数和错误类型 |
+| `timeout` | 限制调用持续时间 | 超时错误的表现 |
+| `abortSignal` | 主动取消调用 | 用户取消和请求失败的区别 |
+| `providerOptions` | 传递 Provider 专属参数 | 适配器支持的字段 |
+
+参数进入统一接口，并不代表每个模型都支持。Provider 可能忽略参数、输出警告，或直接返回错误。运行实验时，终端警告也属于结果的一部分。
+
+## 07 · `temperature` 和模型能力差异
+
+`06-temperature-comparison.ts` 固定 prompt，只改变 `temperature`：
+
+```ts
+const model = createModel();
+const prompt = '用三句话描述一个安静的雨天学习场景。';
+
+for (const temperature of [0, 0.7, 1]) {
+  const result = await generateText({
+    model,
+    prompt,
+    temperature,
+  });
+}
+```
+
+理论上，较低值通常让采样更稳定，较高值通常允许更多样的表达。实际效果由模型和 Provider 决定。
+
+当前配置使用的 `gpt-6-luna` 会提示：
+
+```text
+temperature is not supported for reasoning models
+```
+
+这说明当前模型属于 reasoning model，不能把三次输出之间的差异直接归因于 `temperature`。这个实验同时说明了统一参数的边界：AI SDK 可以接收统一参数，但模型能力仍然由 Provider 和模型决定。
+
+运行：
+
+```powershell
+.\run.ps1 06
+```
+
+观察三个方面：
+
+1. 终端是否出现 Provider warning。
+2. 三次输出是否有明显差异。
+3. `finishReason` 和 `usage` 是否正常返回。
+
+## 08 · `maxOutputTokens` 和完成原因
+
+`07-output-limit.ts` 传入不同输出上限：
+
+```ts
+const model = createModel();
+
+const result = await generateText({
+  model,
+  prompt: '请只回答：任务已完成。',
+  maxOutputTokens: 5,
+});
+```
+
+如果任务需要较长答案，输出上限可能导致回答在完成前停止。此时通常可以通过：
+
+```ts
+result.finishReason === 'length'
+```
+
+识别长度限制。
+
+当前 `gpt-6-luna` 的运行结果中，`maxOutputTokens` 为 1、5、20 时都返回了短文本和 `stop`。这次接口没有表现出明显的长度截断，因此不能只根据调用参数判断限制已经生效。需要同时查看 Provider 文档、`finishReason` 和响应元数据。
+
+运行两个相关实验：
+
+```powershell
+.\run.ps1 07
+.\run.ps1 08
+```
+
+`07` 关注参数变化，`08` 关注正常完成和限制完成的结果字段。
+
+## 09 · 如何理解返回对象
+
+`04-result-details.ts` 打印了常用结果字段：
+
+```ts
+console.log(result.text);
+console.log(result.finishReason);
+console.log(result.response.modelId);
+console.log(result.steps.length);
+console.log(result.usage.totalTokens);
+```
+
+### `text`
+
+最终步骤中的文本内容。使用工具或多步骤调用时，需要结合 `steps` 判断完整执行过程。
+
+### `finishReason`
+
+最后一次模型调用的结束原因。它描述模型调用如何结束，不等于业务任务一定成功。
+
+### `response`
+
+保存最后一次响应的元数据，例如模型名称、时间戳和 Provider 可能提供的响应信息。
+
+### `steps`
+
+保存调用步骤。单纯文本生成通常只有一个步骤，工具调用实验会出现多个步骤。
+
+### `usage`
+
+保存输入、输出和总 token 数。兼容服务可能无法提供完整用量，因此代码使用“未知”处理缺失字段。
+
+运行：
+
+```powershell
+.\run.ps1 04
+```
+
+## 10 · 用 `finishReason` 判断结果
+
+常见完成原因可以这样理解：
+
+| 完成原因 | 含义 | 业务处理方向 |
+|---|---|---|
+| `stop` | 模型自然停止 | 继续校验文本并保存 |
+| `length` | 达到输出限制 | 提示截断或继续生成 |
+| `tool-calls` | 模型请求调用工具 | 进入工具执行流程 |
+| `content-filter` | 内容过滤导致停止 | 根据业务策略提示用户 |
+| 其他值 | Provider 或模型的特殊结束原因 | 记录原始值并排查 |
+
+应用通常需要同时检查 Promise 和 `finishReason`：
+
+```ts
+try {
+  const result = await generateText(options);
+
+  if (result.finishReason === 'stop' && result.text.trim().length > 0) {
+    console.log('得到一段非空且自然结束的文本');
+  }
+} catch (error) {
+  console.error('模型调用失败', error);
+}
+```
+
+Promise 成功 resolve 表示调用过程没有抛出异常。`finishReason` 还需要告诉应用结果是否以预期方式结束。
+
+## 11 · 错误、重试、超时和取消
+
+### Provider 错误
+
+`09-error-handling.ts` 传入不存在的模型名称：
+
+```ts
+import { generateText } from 'ai';
+import { createModel, runExpectedFailure } from './shared.js';
+
+await runExpectedFailure('错误处理', async () => {
+  await generateText({
+    model: createModel({
+      modelName: 'model-does-not-exist-for-ai-sdk-learning',
+    }),
+    maxRetries: 0,
+  });
+});
+```
+
+脚本使用 `runExpectedFailure` 捕获错误。错误实验结束时退出码仍然是 0，因为“捕获到了预期错误”就是这次实验的成功条件。
+
+### 重试
+
+`10-retry.ts` 将请求发往不可用端口，并统计底层 `fetch` 次数：
+
+```ts
+let requestCount = 0;
+
+const countingFetch: typeof fetch = async (...args) => {
+  requestCount += 1;
+  return fetch(...args);
+};
+
+await generateText({
+  model: createModel({
+    baseURL: 'http://127.0.0.1:1/v1',
+    fetch: countingFetch,
+  }),
+  maxRetries: 2,
+});
+```
+
+本次运行观察到 3 次底层请求。第一次是原始请求，后面两次是重试。实际项目要结合错误是否可重试、接口限流和请求成本设计策略。
+
+### 超时
+
+`timeout` 限制调用持续时间：
+
+```ts
+const model = createModel();
+
+await generateText({
+  model,
+  prompt: '请写一段较长的学习计划。',
+  timeout: 1,
+  maxRetries: 0,
+});
+```
+
+实验使用 1 毫秒稳定触发错误。生产环境需要根据接口延迟设置合理值。
+
+### 主动取消
+
+`AbortController` 适合绑定用户操作：
+
+```ts
+const controller = new AbortController();
+controller.abort();
+
+await generateText({
+  model,
+  prompt: '这个请求会被取消。',
+  abortSignal: controller.signal,
+});
+```
+
+超时表示 SDK 的时间限制被触发，主动取消表示应用发出了取消信号。两种情况都应该记录，但用户提示可以不同。
+
+运行错误控制实验：
+
+```powershell
+.\run.ps1 09
+.\run.ps1 10
+.\run.ps1 11
+```
+
+## 12 · Provider 专属参数
+
+通用参数放在 `generateText` 的顶层。Provider 专属参数放进对应的命名空间：
+
+```ts
+const model = createModel();
+
+const result = await generateText({
+  model,
+  prompt: '用三点解释 Provider 专属参数为什么不能完全统一。',
+  providerOptions: {
+    openai: {
+      reasoningEffort: 'low',
+    },
+  },
+});
+```
+
+这里的 `openai` 是 Provider 标识，`reasoningEffort` 由 OpenAI Responses 适配器解释。换用其他 Provider 时，命名空间和字段需要以对应适配器文档为准。
+
+运行：
+
+```powershell
+.\run.ps1 12
+```
+
+## 13 · 全部实验索引
+
+| 编号 | 文件 | 学习目标 |
+|---|---|---|
+| `00` | `00-config-check.ts` | 检查环境变量，不调用模型 |
+| `01` | `01-basic.ts` | 完成最小文本生成 |
+| `02` | `02-system-and-settings.ts` | 观察 system 和生成参数 |
+| `03` | `03-messages.ts` | 表达多轮消息上下文 |
+| `04` | `04-result-details.ts` | 查看结果对象字段 |
+| `05` | `05-prompt-vs-messages.ts` | 对照两种输入形式 |
+| `06` | `06-temperature-comparison.ts` | 观察模型参数支持差异 |
+| `07` | `07-output-limit.ts` | 观察输出限制是否生效 |
+| `08` | `08-finish-reason.ts` | 判断模型为什么结束 |
+| `09` | `09-error-handling.ts` | 捕获 Provider 错误 |
+| `10` | `10-retry.ts` | 观察重试次数 |
+| `11` | `11-abort-and-timeout.ts` | 处理超时和取消 |
+| `12` | `12-provider-options.ts` | 使用 Provider 专属参数 |
+
+实验说明和短启动器在 `examples/ai-sdk/generate-text/README.md` 与 `run.ps1` 中。
+
+## 14 · 如何记录一次实验
+
+每次修改一个参数后，按下面的顺序记录：
+
+```text
+实验编号：06
+修改内容：temperature 从 0 改为 1
+模型：gpt-6-luna
+是否出现 warning：是
+输出是否变化：有变化
+finishReason：stop
+usage：记录输入、输出和总 token
+解释：当前模型提示不支持 temperature，输出变化不能直接归因于该参数
+```
+
+这种记录方式把“看到输出”推进到“理解输出为什么这样出现”。模型输出具有随机性，实验结论应该优先依据参数、警告、完成原因和用量字段。
+
+## 15 · `generateText` 与 `streamText`
+
+`generateText` 等待完整结果：
+
+```ts
+const result = await generateText({
+  model,
+  prompt: '解释 Agent Loop。',
+});
+
+console.log(result.text);
+```
+
+`streamText` 返回一个可以持续消费的流：
+
+```ts
+import { streamText } from 'ai';
+import { createModel } from './shared.js';
+
+const model = createModel();
+const result = streamText({
+  model,
+  prompt: '解释 Agent Loop。',
+});
+
+for await (const chunk of result.textStream) {
+  process.stdout.write(chunk);
+}
+```
+
+两者共享 Provider、模型、prompt 和 messages 的基础概念。区别在于应用如何消费结果。后台任务、摘要和需要完整文本才能继续的逻辑适合 `generateText`。聊天界面和长文本实时展示适合 `streamText`。
+
+下一步可以在 `examples/ai-sdk/stream-text/` 中把生成过程拆成文本片段、流事件、错误、取消和工具事件实验，再进入结构化输出与工具调用。

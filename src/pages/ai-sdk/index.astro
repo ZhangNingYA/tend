@@ -1,0 +1,104 @@
+---
+import AiSdkLayout from '../../layouts/AiSdkLayout.astro';
+
+const noteModules = import.meta.glob('../../content/ai-sdk-notes/*.mdx', { eager: true });
+const stageOrder = ['00 / 开始之前', '01 / 模型交互', '02 / 核心能力', '03 / Agent 开发', '04 / 复杂 Agent 设计', '05 / 前后端集成', '06 / 工程化'];
+const noteOrder = [
+  'ai-sdk-introduction',
+  'provider-basics',
+  'text-generation-basics',
+  'stream-text-basics',
+  'structured-output-basics',
+  'tool-calling-basics',
+];
+const notes = Object.entries(noteModules)
+  .map(([path, module]) => {
+    const note = module as { frontmatter: Record<string, string | string[]> };
+    const tags = Array.isArray(note.frontmatter.tags) ? note.frontmatter.tags : [];
+    return {
+      slug: path.split('/').pop()?.replace('.mdx', '') ?? '',
+      ...note.frontmatter,
+      tags,
+    };
+  })
+  .filter((note) => note.hidden !== 'true')
+  .sort((a, b) => {
+    const stageDifference = stageOrder.indexOf(String(a.stage)) - stageOrder.indexOf(String(b.stage));
+    if (stageDifference !== 0) return stageDifference;
+
+    const noteDifference = noteOrder.indexOf(a.slug) - noteOrder.indexOf(b.slug);
+    if (noteDifference !== 0) return noteDifference;
+
+    return String(a.date).localeCompare(String(b.date));
+  });
+
+const noteGroups = Array.from(new Set(notes.map((note) => String(note.stage ?? '未分类'))))
+  .map((stage, index) => ({
+    id: `stage-${index + 1}`,
+    stage,
+    notes: notes.filter((note) => String(note.stage ?? '未分类') === stage),
+  }));
+---
+
+<AiSdkLayout title="AI SDK · NOTES" description="AI SDK 知识与实践记录。">
+  <header class="site-header directory-header">
+    <a class="brand" href="/" aria-label="返回板块导航">
+      <span class="brand-mark">
+        <svg class="brand-symbol" viewBox="0 0 40 40" aria-hidden="true">
+          <path class="brand-symbol-outer" d="M20 1.5 24.5 15.5 38.5 20 24.5 24.5 20 38.5 15.5 24.5 1.5 20 15.5 15.5Z" />
+          <path class="brand-symbol-inner" d="M20 8 22.8 17.2 32 20 22.8 22.8 20 32 17.2 22.8 8 20 17.2 17.2Z" />
+        </svg>
+      </span>
+      <span>AI SDK / NOTES</span>
+    </a>
+    <a class="header-action" href="/">返回板块导航 <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main class="directory-home shell">
+    <h1>AI <em>SDK</em></h1>
+    <div class="article-index-intro">
+      <p>从 Provider 到 Agent，按可运行实验理解每一层 API。</p>
+      <span>{notes.length} 篇笔记 · 持续更新</span>
+    </div>
+
+    <div class="article-index-groups">
+      {noteGroups.map((group) => (
+        <section class="article-index-group" aria-labelledby={group.id}>
+          <header class="article-index-group-heading">
+            <h2 id={group.id}>{group.stage}</h2>
+            <span>{group.notes.length} 篇</span>
+          </header>
+          <nav class="article-index-list" aria-label={`${group.stage} 文章目录`}>
+            {group.notes.map((note, groupIndex) => (
+              <a class="article-index-item" href={`/ai-sdk/notes/${note.slug}`}>
+                <span class="tile-number">{String(groupIndex + 1).padStart(2, '0')}</span>
+                <span class="article-index-title">
+                  <strong>{note.title}</strong>
+                  <span class="article-index-description">{note.description}</span>
+                  <span class="article-index-tags">
+                    {typeof note.experimentCount === 'string' && (
+                      <span class="article-index-count-tag">可运行实验 {note.experimentCount} 个</span>
+                    )}
+                    {note.tags.map((tag) => <span>{tag}</span>)}
+                  </span>
+                </span>
+                <span class="article-index-date">
+                  <span>{note.date}</span>
+                  <span>{note.readingTime}</span>
+                  {typeof note.verified === 'string' && <span class="article-index-verified">{note.verified}</span>}
+                </span>
+                <span class="tile-arrow" aria-hidden="true">↗</span>
+              </a>
+            ))}
+          </nav>
+        </section>
+      ))}
+    </div>
+  </main>
+
+  <footer class="site-footer shell directory-footer">
+    <span>AI SDK / NOTES</span>
+    <span>{notes.length} 篇笔记</span>
+  </footer>
+</AiSdkLayout>
+

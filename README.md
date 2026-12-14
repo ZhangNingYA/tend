@@ -62,3 +62,16 @@ hold comment data.
 
 The original Astro starter was based on
 [Bear Blog](https://github.com/HermanMartinus/bearblog/).
+
+
+## AI SDK 独立模块
+
+AI SDK 目录页和详情页位于 `src/pages/ai-sdk/`，笔记位于 `src/content/ai-sdk-notes/`，使用独立布局与样式。它保持自己的文章目录，不进入现有 AI Agent 内容集合。
+
+```sh
+cp .env.example .env
+npm run example:generate-text:check
+npm run example:ai-sdk:check
+```
+
+可运行实验位于 `examples/ai-sdk/`。

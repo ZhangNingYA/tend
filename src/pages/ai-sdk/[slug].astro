@@ -1,0 +1,199 @@
+---
+import AiSdkLayout from '../../layouts/AiSdkLayout.astro';
+
+export function getStaticPaths() {
+  const noteModules = import.meta.glob('../../content/ai-sdk-notes/*.mdx', { eager: true });
+  const stageOrder = ['00 / 开始之前', '01 / 模型交互', '02 / 核心能力', '03 / Agent 开发', '04 / 复杂 Agent 设计', '05 / 前后端集成', '06 / 工程化'];
+  const noteOrder = [
+    'ai-sdk-introduction',
+    'provider-basics',
+    'text-generation-basics',
+    'stream-text-basics',
+    'structured-output-basics',
+    'tool-calling-basics',
+  ];
+  const entries = Object.entries(noteModules)
+    .map(([path, note]) => ({
+      slug: path.split('/').pop()?.replace('.mdx', '') ?? '',
+      note,
+    }))
+    .filter((entry) => entry.note.frontmatter.hidden !== 'true')
+    .sort((a, b) => {
+      const stageDifference = stageOrder.indexOf(String(a.note.frontmatter.stage)) - stageOrder.indexOf(String(b.note.frontmatter.stage));
+      if (stageDifference !== 0) return stageDifference;
+
+      const noteDifference = noteOrder.indexOf(a.slug) - noteOrder.indexOf(b.slug);
+      if (noteDifference !== 0) return noteDifference;
+
+      return String(a.note.frontmatter.date).localeCompare(String(b.note.frontmatter.date));
+    });
+
+  return entries.map((entry, index) => ({
+    params: { slug: entry.slug },
+    props: {
+      note: entry.note,
+      // 使用循环顺序，让最后一篇也拥有“下一篇”入口。
+      nextNote: entries[(index + 1) % entries.length],
+    },
+  }));
+}
+
+const { note, nextNote } = Astro.props;
+const { Content } = note;
+const tags = Array.isArray(note.frontmatter.tags) ? note.frontmatter.tags : [];
+const experimentDir = typeof note.frontmatter.experimentDir === 'string' ? note.frontmatter.experimentDir : '';
+const experimentCommand = experimentDir.includes('generate-text')
+  ? '.\\run.ps1 01'
+  : experimentDir.includes('stream-text')
+    ? '.\\stream.ps1 01'
+    : experimentDir.includes('structured-output')
+      ? '.\\structured.ps1 01'
+      : experimentDir.includes('tool-calling')
+        ? '.\\tools.ps1 01'
+        : '';
+---
+
+<AiSdkLayout title={`${note.frontmatter.title} · AI SDK / NOTES`} description={note.frontmatter.description}>
+  <header class="site-header article-header">
+    <a class="brand" href="/ai-sdk/" aria-label="返回 AI SDK 笔记首页">
+      <span class="brand-mark">
+        <svg class="brand-symbol" viewBox="0 0 40 40" aria-hidden="true">
+          <path class="brand-symbol-outer" d="M20 1.5 24.5 15.5 38.5 20 24.5 24.5 20 38.5 15.5 24.5 1.5 20 15.5 15.5Z" />
+          <path class="brand-symbol-inner" d="M20 8 22.8 17.2 32 20 22.8 22.8 20 32 17.2 22.8 8 20 17.2 17.2Z" />
+        </svg>
+      </span>
+      <span>AI SDK / NOTES</span>
+    </a>
+    <a class="header-action" href="/">返回板块导航 <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main class="article-page shell">
+    <header class="article-heading">
+      <h1>{note.frontmatter.title}</h1>
+      <p class="article-description">{note.frontmatter.description}</p>
+      <div class="article-meta" aria-label="笔记信息">
+        <span class="article-meta-stage">{note.frontmatter.stage}</span>
+        <span class="article-meta-item" title={`发布日期 ${note.frontmatter.date}`} aria-label={`发布日期 ${note.frontmatter.date}`}>
+          <span class="article-meta-icon" aria-hidden="true">◷</span><span class="article-meta-label">日期</span><span>{note.frontmatter.date}</span>
+        </span>
+        <span class="article-meta-item" title={String(note.frontmatter.readingTime)} aria-label={String(note.frontmatter.readingTime)}>
+          <span class="article-meta-icon" aria-hidden="true">⌁</span><span class="article-meta-label">阅读</span><span>{note.frontmatter.readingTime}</span>
+        </span>
+        {typeof note.frontmatter.verified === 'string' && (
+          <span class="article-meta-item article-meta-verified" title={String(note.frontmatter.verified)} aria-label={String(note.frontmatter.verified)}>
+            <span class="article-meta-icon" aria-hidden="true">✓</span><span class="article-meta-label">验证</span><span>{note.frontmatter.verified}</span>
+          </span>
+        )}
+        {typeof note.frontmatter.experimentCount === 'string' && (
+          <span class="article-meta-item" title={`${note.frontmatter.experimentCount} 个可运行实验`} aria-label={`${note.frontmatter.experimentCount} 个可运行实验`}>
+            <span class="article-meta-icon" aria-hidden="true">▦</span><span class="article-meta-label">实验</span><span>{note.frontmatter.experimentCount} 个</span>
+          </span>
+        )}
+      </div>
+      {experimentDir && (
+        <div class="article-experiment article-experiment-card" aria-label="可运行实验">
+          <div class="article-experiment-head">
+            <span class="article-experiment-mark">实验入口</span>
+            <span>点击内容复制</span>
+          </div>
+          <button class="article-copy article-copy-card" type="button" data-copy={experimentDir} title="复制实验路径">
+            <span class="article-copy-label">路径</span>
+            <code>{experimentDir}</code>
+            <span class="article-copy-status">复制</span>
+          </button>
+          {experimentCommand && (
+            <button class="article-copy article-copy-card" type="button" data-copy={experimentCommand} title="复制启动命令">
+              <span class="article-copy-label">命令</span>
+              <code>{experimentCommand}</code>
+              <span class="article-copy-status">复制</span>
+            </button>
+          )}
+        </div>
+      )}
+      {tags.length > 0 && (
+        <div class="article-tags" aria-label="文章标签">
+          {tags.map((tag) => <span>{tag}</span>)}
+        </div>
+      )}
+    </header>
+    <div class="article-content-shell">
+      <article class="prose"><Content /></article>
+      <aside class="article-toc" aria-label="文章导航" hidden>
+        <div class="article-toc-inner">
+          <span>ON THIS PAGE</span>
+          <ol class="article-toc-list"></ol>
+        </div>
+      </aside>
+    </div>
+    {nextNote && (
+      <a class="article-next" href={`/ai-sdk/notes/${nextNote.slug}`}>
+        <span>下一篇笔记</span>
+        <strong>{nextNote.note.frontmatter.title}</strong>
+        <span aria-hidden="true">↗</span>
+      </a>
+    )}
+  </main>
+
+  <footer class="site-footer shell">
+    <span>AI SDK / NOTES</span>
+    <a href="#top">回到顶部 ↑</a>
+  </footer>
+</AiSdkLayout>
+
+<script>
+  const article = document.querySelector('.prose');
+  const toc = document.querySelector('.article-toc');
+  const tocList = document.querySelector('.article-toc-list');
+
+  if (article && toc && tocList) {
+    // 右侧目录只保留文章的主要章节，避免中文小标题过多造成导航拥挤。
+    const headings = Array.from(article.querySelectorAll('h2'));
+
+    headings.forEach((heading, index) => {
+      const id = `section-${index + 1}`;
+      heading.id = id;
+
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = `#${id}`;
+      link.dataset.pageNav = 'local';
+      link.textContent = heading.textContent ?? '';
+      item.append(link);
+      tocList.append(item);
+    });
+
+    toc.hidden = headings.length === 0;
+
+    const tocLinks = Array.from(tocList.querySelectorAll('a'));
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        tocLinks.forEach((link) => link.classList.remove('is-active'));
+        tocLinks.find((link) => link.getAttribute('href') === `#${entry.target.id}`)?.classList.add('is-active');
+      });
+    }, { rootMargin: '-18% 0px -68% 0px', threshold: 0 });
+
+    headings.forEach((heading) => observer.observe(heading));
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const value = button.dataset.copy;
+      const status = button.querySelector<HTMLElement>('.article-copy-status');
+      if (!value || !status) return;
+
+      try {
+        await navigator.clipboard.writeText(value);
+        status.textContent = '已复制';
+        button.classList.add('is-copied');
+        window.setTimeout(() => {
+          status.textContent = '复制';
+          button.classList.remove('is-copied');
+        }, 1600);
+      } catch {
+        status.textContent = '请手动复制';
+      }
+    });
+  });
+</script>
+

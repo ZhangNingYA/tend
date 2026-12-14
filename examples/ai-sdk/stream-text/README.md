@@ -4,17 +4,16 @@
 
 ## 最短启动方式
 
-```powershell
-Set-Location examples/ai-sdk/stream-text
-.\run.ps1 00
-.\run.ps1 01
+```bash
+cd examples/ai-sdk/stream-text
+./run.sh 00
+./run.sh 01
 ```
 
 也可以使用项目根目录入口：
 
-```powershell
-Set-Location D:\bd
-.\stream.ps1 01
+```bash
+./examples/ai-sdk/run.sh stream-text 01
 ```
 
 ## 文件顺序
@@ -32,7 +31,7 @@ Set-Location D:\bd
 
 进入本目录后，可以直接使用 `npx tsx`：
 
-```powershell
+```bash
 npx tsx 01-basic-stream.ts
 npx tsx 02-stream-events.ts
 npx tsx 06-tool-events.ts

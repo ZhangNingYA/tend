@@ -15,13 +15,13 @@ cp .env.example .env
 ```bash
 npm run example:generate-text:check
 npm run example:generate-text:basic
-npm run example:stream-text:basic
-npm run example:structured-output:basic
-npm run example:tool-calling:basic
-npm run example:tool-calling:agent
+./examples/ai-sdk/run.sh stream-text 01
+./examples/ai-sdk/run.sh structured-output 01
+./examples/ai-sdk/run.sh tool-calling 01
+./examples/ai-sdk/run.sh tool-calling 04
 ```
 
-WSL 中也可以使用统一启动器：
+WSL 中使用 Bash 统一启动器：
 
 ```bash
 ./examples/ai-sdk/run.sh generate-text 01
@@ -29,6 +29,15 @@ WSL 中也可以使用统一启动器：
 ./examples/ai-sdk/run.sh structured-output 01
 ./examples/ai-sdk/run.sh tool-calling 04
 ```
+
+进入某个实验目录后，也可以直接运行该目录的启动器：
+
+```bash
+cd examples/ai-sdk/generate-text
+./run.sh 01
+```
+
+`run.ps1` 继续保留给 Windows PowerShell。WSL 中优先使用 `./run.sh`。
 
 直接运行文件：
 

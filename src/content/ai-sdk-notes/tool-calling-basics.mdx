@@ -98,14 +98,14 @@ console.log(result.steps.length);
 
 运行：
 
-```powershell
-.\tools.ps1 01
+```bash
+./run.sh 01
 ```
 
 也可以进入实验目录后运行：
 
-```powershell
-Set-Location examples/ai-sdk/tool-calling
+```bash
+cd examples/ai-sdk/tool-calling
 npx tsx 01-basic-tool.ts
 ```
 
@@ -160,8 +160,8 @@ const result = await generateText({
 
 运行：
 
-```powershell
-.\tools.ps1 02
+```bash
+./run.sh 02
 ```
 
 当前运行结果已经观察到工具开始、参数、工具结束、工具输出和最终建议五个阶段。工具回调记录执行过程，`result.steps` 保存整个模型步骤结果，两者服务于不同的观察角度。
@@ -180,8 +180,8 @@ execute: async ({ date }) => {
 
 运行：
 
-```powershell
-.\tools.ps1 03
+```bash
+./run.sh 03
 ```
 
 成功工具通常出现在 `result.toolResults`。失败工具会在对应步骤的 `content` 中出现 `tool-error`，所以错误实验同时打印：
@@ -225,12 +225,12 @@ result.steps[0].content;
 
 根目录最短命令：
 
-```powershell
-.\tools.ps1 00
-.\tools.ps1 01
-.\tools.ps1 02
-.\tools.ps1 03
-.\tools.ps1 04
+```bash
+./examples/ai-sdk/run.sh tool-calling 00
+./examples/ai-sdk/run.sh tool-calling 01
+./examples/ai-sdk/run.sh tool-calling 02
+./examples/ai-sdk/run.sh tool-calling 03
+./examples/ai-sdk/run.sh tool-calling 04
 ```
 
 ## 10 · 从工具调用进入 Agent
@@ -243,8 +243,8 @@ result.steps[0].content;
 
 `04-multi-step-agent.ts` 使用 `getTask` 和 `markTaskDone` 串联一个最小工作流：
 
-```powershell
-.\tools.ps1 04
+```bash
+./examples/ai-sdk/run.sh tool-calling 04
 ```
 
 实验由应用显式编排三次调用，让前两步有明确顺序：

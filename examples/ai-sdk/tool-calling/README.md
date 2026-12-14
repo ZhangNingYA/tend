@@ -4,13 +4,13 @@
 
 ## 运行
 
-```powershell
-Set-Location examples/ai-sdk/tool-calling
-.\run.ps1 00
-.\run.ps1 01
-.\run.ps1 02
-.\run.ps1 03
-.\run.ps1 04
+```bash
+cd examples/ai-sdk/tool-calling
+./run.sh 00
+./run.sh 01
+./run.sh 02
+./run.sh 03
+./run.sh 04
 ```
 
 ## 文件顺序

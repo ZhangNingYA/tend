@@ -75,8 +75,8 @@ schema 校验的是数据形状。它可以保证 `priority` 是允许的枚举�
 
 `01-basic-object.ts` 把一条自然语言任务转换为对象：
 
-```powershell
-.\structured.ps1 01
+```bash
+./run.sh 01
 ```
 
 运行后观察三个字段和 `printUsage` 输出。`result.output` 已经是通过 schema 解析的对象，不需要手动使用 `JSON.parse`。
@@ -87,8 +87,8 @@ schema 校验的是数据形状。它可以保证 `priority` 是允许的枚举�
 
 `02-array-and-enum.ts` 要求模型生成正好三个任务：
 
-```powershell
-.\structured.ps1 02
+```bash
+./run.sh 02
 ```
 
 这个实验同时观察数组元素的嵌套结构、枚举字段和数组数量约束。模型输出内容可能因采样而变化，但每个元素都需要符合 schema 才能得到 `result.output`。
@@ -112,8 +112,8 @@ const validation = urgentTaskSchema.safeParse(result.output);
 
 运行：
 
-```powershell
-.\structured.ps1 03
+```bash
+./run.sh 03
 ```
 
 实验会打印通过或未通过的结果。真实项目可以根据失败原因进入人工确认、重新生成或待处理队列。
@@ -150,19 +150,19 @@ schema 解析失败通常会让调用抛出错误。调用方应使用 `try/catc
 
 根目录启动：
 
-```powershell
-.\structured.ps1 00
-.\structured.ps1 01
-.\structured.ps1 02
-.\structured.ps1 03
+```bash
+./examples/ai-sdk/run.sh structured-output 00
+./examples/ai-sdk/run.sh structured-output 01
+./examples/ai-sdk/run.sh structured-output 02
+./examples/ai-sdk/run.sh structured-output 03
 ```
 
 也可以使用 npm 脚本：
 
-```powershell
-npm run example:structured-output:basic
-npm run example:structured-output:array
-npm run example:structured-output:validation
+```bash
+./examples/ai-sdk/run.sh structured-output 01
+./examples/ai-sdk/run.sh structured-output 02
+./examples/ai-sdk/run.sh structured-output 03
 ```
 
 ## 10 · 下一步连接工具调用

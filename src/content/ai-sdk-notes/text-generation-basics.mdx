@@ -74,20 +74,20 @@ OPENAI_WIRE_API=responses
 
 配置检查不会调用模型：
 
-```powershell
-.\run.ps1 00
+```bash
+./run.sh 00
 ```
 
 从项目根目录执行上面的命令会运行 `00-config-check.ts`。进入实验目录后，也可以执行同一个启动器：
 
-```powershell
-Set-Location examples/ai-sdk/generate-text
-.\run.ps1 00
+```bash
+cd examples/ai-sdk/generate-text
+./run.sh 00
 ```
 
 启动器使用数字选择实验，因此学习时只需要记住编号。直接运行文件仍然可用：
 
-```powershell
+```bash
 npx tsx 01-basic.ts
 ```
 
@@ -117,8 +117,8 @@ console.log(result.text);
 
 运行：
 
-```powershell
-.\run.ps1 01
+```bash
+./run.sh 01
 ```
 
 先观察 `result.text`，再观察实验末尾的 token 用量。第一步确认文本结果，第二步确认 Provider 是否返回了使用量。
@@ -175,9 +175,9 @@ const result = await generateText({
 
 运行对照实验：
 
-```powershell
-.\run.ps1 03
-.\run.ps1 05
+```bash
+./run.sh 03
+./run.sh 05
 ```
 
 `03` 观察真实的多轮上下文，`05` 使用同一个任务对照 `prompt` 和一条 user message。两次输出不需要完全相同，模型生成具有随机性，实验重点是输入结构和用量变化。
@@ -227,8 +227,8 @@ temperature is not supported for reasoning models
 
 运行：
 
-```powershell
-.\run.ps1 06
+```bash
+./run.sh 06
 ```
 
 观察三个方面：
@@ -263,9 +263,9 @@ result.finishReason === 'length'
 
 运行两个相关实验：
 
-```powershell
-.\run.ps1 07
-.\run.ps1 08
+```bash
+./run.sh 07
+./run.sh 08
 ```
 
 `07` 关注参数变化，`08` 关注正常完成和限制完成的结果字段。
@@ -304,8 +304,8 @@ console.log(result.usage.totalTokens);
 
 运行：
 
-```powershell
-.\run.ps1 04
+```bash
+./run.sh 04
 ```
 
 ## 10 · 用 `finishReason` 判断结果
@@ -417,10 +417,10 @@ await generateText({
 
 运行错误控制实验：
 
-```powershell
-.\run.ps1 09
-.\run.ps1 10
-.\run.ps1 11
+```bash
+./run.sh 09
+./run.sh 10
+./run.sh 11
 ```
 
 ## 12 · Provider 专属参数
@@ -445,8 +445,8 @@ const result = await generateText({
 
 运行：
 
-```powershell
-.\run.ps1 12
+```bash
+./run.sh 12
 ```
 
 ## 13 · 全部实验索引
@@ -467,7 +467,7 @@ const result = await generateText({
 | `11` | `11-abort-and-timeout.ts` | 处理超时和取消 |
 | `12` | `12-provider-options.ts` | 使用 Provider 专属参数 |
 
-实验说明和短启动器在 `examples/ai-sdk/generate-text/README.md` 与 `run.ps1` 中。
+实验说明和短启动器在 `examples/ai-sdk/generate-text/README.md` 与 `run.sh` 中。
 
 ## 14 · 如何记录一次实验
 

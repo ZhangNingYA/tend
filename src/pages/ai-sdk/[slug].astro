@@ -42,15 +42,7 @@ const { note, nextNote } = Astro.props;
 const { Content } = note;
 const tags = Array.isArray(note.frontmatter.tags) ? note.frontmatter.tags : [];
 const experimentDir = typeof note.frontmatter.experimentDir === 'string' ? note.frontmatter.experimentDir : '';
-const experimentCommand = experimentDir.includes('generate-text')
-  ? '.\\run.ps1 01'
-  : experimentDir.includes('stream-text')
-    ? '.\\stream.ps1 01'
-    : experimentDir.includes('structured-output')
-      ? '.\\structured.ps1 01'
-      : experimentDir.includes('tool-calling')
-        ? '.\\tools.ps1 01'
-        : '';
+const experimentCommand = experimentDir ? './run.sh 01' : '';
 ---
 
 <AiSdkLayout title={`${note.frontmatter.title} · AI SDK / NOTES`} description={note.frontmatter.description}>

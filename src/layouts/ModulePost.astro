@@ -13,43 +13,13 @@ interface Props {
   pubDate: Date;
   tags?: string[];
   stack?: string[];
-  module: 'ai-agent' | 'ai-sdk' | 'projects';
+  module: 'ai-agent' | 'projects';
   moduleLabel: string;
-  stage?: string;
-  readingTime?: string;
-  verified?: string;
-  experimentDir?: string;
-  experimentCommand?: string;
-  experimentCount?: string;
-  nextHref?: string;
-  nextTitle?: string;
   headings?: { depth: number; slug: string; text: string }[];
 }
 
-const {
-  title,
-  description,
-  pubDate,
-  tags = [],
-  stack = [],
-  module,
-  moduleLabel,
-  stage,
-  readingTime,
-  verified,
-  experimentDir,
-  experimentCommand,
-  experimentCount,
-  nextHref,
-  nextTitle,
-  headings = [],
-} = Astro.props;
-
-const dateLabel = pubDate.toLocaleDateString('zh-CN', {
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-});
+const { title, description, pubDate, tags = [], stack = [], module, moduleLabel, headings = [] } = Astro.props;
+const dateLabel = pubDate.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
 const isCourse = Astro.url.pathname.startsWith('/ai-agent/langchain-');
 const courseSlug = Astro.url.pathname.replace('/ai-agent/langchain-', '').replace(/\/$/, '');
 ---
@@ -57,41 +27,14 @@ const courseSlug = Astro.url.pathname.replace('/ai-agent/langchain-', '').replac
 <!doctype html>
 <html lang="zh-CN">
   <head><BaseHead title={`${title} · ${moduleLabel}`} description={description} /></head>
-  <body class:list={['site-page', 'module-page', module === 'projects' && 'module-projects', module === 'ai-sdk' && 'module-ai-sdk']}>
+  <body class:list={['site-page', 'module-page', module === 'projects' && 'module-projects']}>
     <ModuleHeader active={module} />
-    <main class:list={['module-frame', 'module-article', module === 'ai-agent' && 'module-article-agent', module === 'ai-sdk' && 'module-article-ai-sdk']}>
+    <main class:list={['module-frame', 'module-article', module === 'ai-agent' && 'module-article-agent']}>
       <header class="module-article-head">
-        <p class="module-kicker">{stage ?? `${moduleLabel} / entry`}</p>
+        <p class="module-kicker">{moduleLabel} / entry</p>
         <h1>{title}</h1>
         <p class="module-article-description">{description}</p>
-        <div class="module-article-meta">
-          <time datetime={pubDate.toISOString()}>{dateLabel}</time>
-          {readingTime && <span>{readingTime}</span>}
-          {verified && <span class="module-meta-verified">✓ {verified}</span>}
-          {experimentCount && <span>{experimentCount} 个实验</span>}
-          {tags.map((tag) => <span class="module-tag">#{tag}</span>)}
-          {stack.map((item) => <span class="module-tag">{item}</span>)}
-        </div>
-        {experimentDir && (
-          <div class="module-experiment" aria-label="可运行实验">
-            <div class="module-experiment-head">
-              <span class="module-experiment-mark">实验入口</span>
-              <span>点击内容复制</span>
-            </div>
-            <button class="module-copy" type="button" data-copy={experimentDir} title="复制实验路径">
-              <span class="module-copy-label">路径</span>
-              <code>{experimentDir}</code>
-              <span class="module-copy-status">复制</span>
-            </button>
-            {experimentCommand && (
-              <button class="module-copy" type="button" data-copy={experimentCommand} title="复制启动命令">
-                <span class="module-copy-label">命令</span>
-                <code>{experimentCommand}</code>
-                <span class="module-copy-status">复制</span>
-              </button>
-            )}
-          </div>
-        )}
+        <div class="module-article-meta"><time datetime={pubDate.toISOString()}>{dateLabel}</time>{tags.map((tag) => <span class="module-tag">#{tag}</span>)}{stack.map((item) => <span class="module-tag">{item}</span>)}</div>
       </header>
       <article class="module-article-body">
         {isCourse && (
@@ -111,43 +54,8 @@ const courseSlug = Astro.url.pathname.replace('/ai-agent/langchain-', '').replac
         )}
         <slot />
         {isCourse && <CoursePager slug={courseSlug} />}
-        {module === 'ai-sdk' && headings.length > 0 && (
-          <details class="module-toc module-ai-sdk-toc">
-            <summary>本篇目录</summary>
-            <ol>{headings.filter(({ depth }) => depth === 2).map(({ slug, text }) => <li><a href={'#' + slug}>{text}</a></li>)}</ol>
-          </details>
-        )}
-        {nextHref && (
-          <a class="module-next" href={nextHref}>
-            <span>下一篇</span>
-            <strong>{nextTitle}</strong>
-            <span aria-hidden="true">↗</span>
-          </a>
-        )}
       </article>
     </main>
     <footer class="module-footer"><span>{moduleLabel} / Tend</span><a href={`/${module}/`}>返回模块首页 ↗</a></footer>
   </body>
 </html>
-
-<script>
-  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      const value = button.dataset.copy;
-      const status = button.querySelector<HTMLElement>('.module-copy-status');
-      if (!value || !status) return;
-
-      try {
-        await navigator.clipboard.writeText(value);
-        status.textContent = '已复制';
-        button.classList.add('is-copied');
-        window.setTimeout(() => {
-          status.textContent = '复制';
-          button.classList.remove('is-copied');
-        }, 1600);
-      } catch {
-        status.textContent = '请手动复制';
-      }
-    });
-  });
-</script>

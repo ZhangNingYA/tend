@@ -14,16 +14,9 @@
     "check:memories": "node scripts/check-memories.mjs",
     "travel-editor": "node scripts/travel-editor.mjs",
     "preview": "astro preview",
-    "astro": "astro",
-    "example:generate-text:check": "tsx examples/ai-sdk/generate-text/00-config-check.ts",
-    "example:generate-text:basic": "tsx examples/ai-sdk/generate-text/01-basic.ts",
-    "example:stream-text:basic": "tsx examples/ai-sdk/stream-text/01-basic-stream.ts",
-    "example:structured-output:basic": "tsx examples/ai-sdk/structured-output/01-basic-object.ts",
-    "example:tool-calling:basic": "tsx examples/ai-sdk/tool-calling/01-basic-tool.ts",
-    "example:tool-calling:agent": "tsx examples/ai-sdk/tool-calling/04-multi-step-agent.ts"
+    "astro": "astro"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.133",
     "@astrojs/mdx": "^5.0.3",
     "@astrojs/react": "^5.0.3",
     "@astrojs/sitemap": "^3.7.2",
@@ -31,20 +24,12 @@
     "@fontsource-variable/source-serif-4": "^5.3.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "ai": "^7.1.4",
     "astro": "^6.1.5",
-    "dotenv": "^18.0.10",
     "lucide-astro": "^0.556.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
-    "sharp": "^0.34.3",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@types/node": "^24.19.5",
-    "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "sharp": "^0.34.3"
   }
 }

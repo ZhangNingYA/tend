@@ -1,6 +1,6 @@
 ---
 interface Props {
-  active?: 'ai-agent' | 'ai-sdk' | 'projects';
+  active?: 'ai-agent' | 'projects';
 }
 
 const { active } = Astro.props;
@@ -11,7 +11,6 @@ const { active } = Astro.props;
     <a class="module-brand" href="/" aria-label="Tend 首页"><span class="module-brand-mark">+</span><span>Tend</span></a>
     <nav class="module-nav" aria-label="主导航">
       <a class:list={{ 'is-active': active === 'ai-agent' }} href="/ai-agent/">AI Agent</a>
-      <a class:list={{ 'is-active': active === 'ai-sdk' }} href="/ai-sdk/">AI SDK</a>
       <a class:list={{ 'is-active': active === 'projects' }} href="/projects/">Projects</a>
     </nav>
   </div>

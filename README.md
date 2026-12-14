@@ -8,9 +8,8 @@ Live site: [www.fulafu.com](https://www.fulafu.com/)
 ## What is inside
 
 - Field notes, interactive experiments, and build logs
-- AI agent learning, AI SDK experiments, and personal archive collections
+- AI agent learning and personal archive collections
 - Sitemap generation
-- AI SDK notes and runnable TypeScript experiments
 
 ## Stack
 
@@ -42,7 +41,7 @@ npm run astro -- --help
 ```text
 public/          Static assets
 src/components/ Shared UI components
-src/content/    Site content collections (AI Agent, AI SDK, projects, games)
+src/content/    Site content collections (field-notes, builds, games)
 src/data/       Structured site data
 src/layouts/    Page layouts
 src/pages/      Site routes
@@ -63,16 +62,3 @@ hold comment data.
 
 The original Astro starter was based on
 [Bear Blog](https://github.com/HermanMartinus/bearblog/).
-
-
-## AI SDK
-
-AI SDK 笔记位于 `src/content/ai-sdk/`，访问 `/ai-sdk/` 查看学习顺序。可运行实验位于 `examples/ai-sdk/`，使用根目录 npm scripts 启动。
-
-```bash
-npm run example:generate-text:check
-npm run example:generate-text:basic
-npm run example:tool-calling:agent
-```
-
-模型配置复制 `.env.example` 为 `.env` 后填写。密钥只保存在本地环境变量中。

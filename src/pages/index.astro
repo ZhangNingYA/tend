@@ -4,10 +4,9 @@ import BaseHead from '../components/BaseHead.astro';
 import { SITE_TITLE } from '../consts';
 import '../styles/home.css';
 
-const [agents, aiSdk, projects] = await Promise.all([getCollection('aiAgent'), getCollection('aiSdk'), getCollection('projects')]);
+const [agents, projects] = await Promise.all([getCollection('aiAgent'), getCollection('projects')]);
 const entries = [
   ...agents.map(({ id, data }) => ({ ...data, category: 'AI Agent', href: `/ai-agent/${id}/` })),
-  ...aiSdk.map(({ id, data }) => ({ ...data, category: 'AI SDK', href: `/ai-sdk/${id}/` })),
   ...projects.map(({ id, data }) => ({ ...data, category: 'Projects', href: `/projects/${id}/` })),
 ].sort((a, b) => b.pubDate.valueOf() - a.pubDate.valueOf());
 
@@ -92,7 +91,6 @@ const shortDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric'
           <div class="filters" role="group" aria-label="Article categories">
             <button class="filter active" type="button" data-category="all" aria-pressed="true">All</button>
             <button class="filter" type="button" data-category="AI Agent" aria-pressed="false">AI Agent</button>
-            <button class="filter" type="button" data-category="AI SDK" aria-pressed="false">AI SDK</button>
             <button class="filter" type="button" data-category="Projects" aria-pressed="false">Projects</button>
           </div>
         </div>
@@ -132,7 +130,7 @@ const shortDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric'
 
     <footer class="wrap">
       <a class="footer-brand" href="#top">Tend.</a>
-      <div class="footer-modules"><a href="/ai-agent/">AI Agent</a><a href="/ai-sdk/">AI SDK</a><a href="/projects/">Projects</a></div>
+      <div class="footer-modules"><a href="/ai-agent/">AI Agent</a><a href="/projects/">Projects</a></div>
       <a href="#top">Back to top ↑</a>
     </footer>
   </body>

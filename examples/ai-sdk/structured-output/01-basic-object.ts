@@ -27,6 +27,8 @@ await runExperiment('01 基础结构化对象', async () => {
     model: createModel(),
     output: Output.object({ schema: taskSchema }),
     prompt: '把“明天下午整理报销材料”整理成一个任务对象。',
+    // 中转服务偶发连接中断时，多保留一次网络重试机会。
+    maxRetries: 3,
   });
 
   // object 已经按照 taskSchema 解析，不需要手动 JSON.parse。

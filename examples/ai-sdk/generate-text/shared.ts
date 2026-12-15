@@ -115,15 +115,127 @@ export async function runExperiment(
     // 等待实验函数执行完成。
     await experiment();
   } catch (error) {
-    // Error 对象通常有 message，其他异常值则转换成字符串。
-    const message = error instanceof Error ? error.message : String(error);
-
-    // 输出简洁的错误信息，避免终端只显示未处理异常堆栈。
-    console.error(`实验失败：${message}`);
+    printExperimentError(error);
 
     // 设置进程退出码，让脚本执行失败能够被命令行和自动化工具识别。
     // 不立即调用 process.exit，保证 Node.js 有机会完成必要的清理工作。
     process.exitCode = 1;
+  }
+}
+
+type ErrorWithDetails = Error & {
+  cause?: unknown;
+  errors?: unknown[];
+  lastError?: unknown;
+  url?: unknown;
+  statusCode?: unknown;
+  code?: unknown;
+};
+
+/**
+ * 输出 AI SDK 重试错误中被包裹的请求地址和底层原因。
+ *
+ * RetryError 会把最后一次 APICallError 放在 errors 和 lastError 中。
+ * 只打印最外层 message 时，网络错误可能会变成一个没有原因的冒号，
+ * 让人无法判断是配置、DNS、TLS 还是接口返回了错误。
+ */
+function printExperimentError(error: unknown): void {
+  const message = error instanceof Error ? error.message.trim() : String(error);
+  const details = collectErrorDetails(error);
+
+  console.error(`实验失败：${message || '未知错误'}`);
+
+  if (details.url) {
+    console.error(`请求地址：${details.url}`);
+  }
+
+  if (details.statusCode) {
+    console.error(`HTTP 状态：${details.statusCode}`);
+  }
+
+  if (details.cause) {
+    console.error(`底层原因：${details.cause}${details.code ? ` (${details.code})` : ''}`);
+  } else if (message.includes('Cannot connect to API')) {
+    console.error('底层原因：接口未返回具体网络原因，可能是 DNS、TLS 或连接被中途关闭。');
+  }
+
+  if (message.includes('Cannot connect to API')) {
+    console.error('建议：先确认当前 WSL 可以访问请求地址，再重新执行 ./run.sh 01。');
+  }
+}
+
+function collectErrorDetails(error: unknown): {
+  url?: string;
+  statusCode?: string;
+  cause?: string;
+  code?: string;
+} {
+  const queue: unknown[] = [error];
+  const visited = new Set<object>();
+  let url: string | undefined;
+  let statusCode: string | undefined;
+  let cause: string | undefined;
+  let code: string | undefined;
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+
+    if (!(current instanceof Error)) {
+      continue;
+    }
+
+    if (visited.has(current)) {
+      continue;
+    }
+    visited.add(current);
+
+    const details = current as ErrorWithDetails;
+    const currentMessage = current.message.trim();
+
+    if (!url && typeof details.url === 'string') {
+      url = redactUrl(details.url);
+    }
+
+    if (!statusCode && details.statusCode != null) {
+      statusCode = String(details.statusCode);
+    }
+
+    if (!code && typeof details.code === 'string') {
+      code = details.code;
+    }
+
+    if (
+      !cause &&
+      current !== error &&
+      currentMessage &&
+      !currentMessage.startsWith('Cannot connect to API:')
+    ) {
+      cause = currentMessage;
+    }
+
+    if (details.cause) {
+      queue.push(details.cause);
+    }
+    if (Array.isArray(details.errors)) {
+      queue.push(...details.errors);
+    }
+    if (details.lastError) {
+      queue.push(details.lastError);
+    }
+  }
+
+  return { url, statusCode, cause, code };
+}
+
+function redactUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    url.search = '';
+    url.username = '';
+    url.password = '';
+    return url.toString();
+  } catch {
+    return value.replace(/[?].*$/, '');
   }
 }
 

@@ -32,4 +32,8 @@ esac
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd -- "$script_dir"
 printf '运行 %s\n' "$file_name"
+
+# WSL 可能从 Windows/Codex 会话继承另一组 OPENAI_* 变量。
+# 实验配置由项目根目录的 .env 统一提供，避免旧接口地址覆盖本地配置。
+unset OPENAI_API_KEY OPENAI_BASE_URL OPENAI_MODEL OPENAI_WIRE_API
 exec npx --no-install tsx "$file_name"

@@ -19,4 +19,6 @@ case "$1" in
     ;;
 esac
 
+# 让实验脚本从项目根目录的 .env 读取同一套配置。
+unset OPENAI_API_KEY OPENAI_BASE_URL OPENAI_MODEL OPENAI_WIRE_API
 exec "$script_dir/$1/run.sh" "$2"

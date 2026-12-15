@@ -107,8 +107,18 @@ const experimentCommand = experimentDir ? './run.sh 01' : '';
         </div>
       )}
     </header>
+    <button class="article-toc-toggle" type="button" aria-expanded="false" aria-controls="article-toc">
+      <span class="article-toc-toggle-label">显示目录</span>
+      <span aria-hidden="true">☰</span>
+    </button>
     <div class="article-content-shell">
       <article class="prose"><Content /></article>
+      <aside class="article-toc" id="article-toc" aria-label="文章目录" hidden>
+        <div class="article-toc-inner">
+          <span>ON THIS PAGE</span>
+          <ol class="article-toc-list"></ol>
+        </div>
+      </aside>
     </div>
     {nextNote && (
       <a class="article-next" href={`/ai-sdk/${nextNote.slug}`}>
@@ -126,6 +136,48 @@ const experimentCommand = experimentDir ? './run.sh 01' : '';
 </AiSdkLayout>
 
 <script>
+  const article = document.querySelector('.prose');
+  const toc = document.querySelector<HTMLElement>('#article-toc');
+  const tocList = document.querySelector<HTMLOListElement>('.article-toc-list');
+  const tocToggle = document.querySelector<HTMLButtonElement>('.article-toc-toggle');
+  const tocToggleLabel = document.querySelector<HTMLElement>('.article-toc-toggle-label');
+
+  if (article && toc && tocList && tocToggle && tocToggleLabel) {
+    const headings = Array.from(article.querySelectorAll('h2'));
+
+    headings.forEach((heading, index) => {
+      const id = `section-${index + 1}`;
+      heading.id = id;
+
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = `#${id}`;
+      link.dataset.pageNav = 'local';
+      link.textContent = heading.textContent ?? '';
+      item.append(link);
+      tocList.append(item);
+    });
+
+    tocToggle.disabled = headings.length === 0;
+    tocToggle.addEventListener('click', () => {
+      const isOpen = tocToggle.getAttribute('aria-expanded') === 'true';
+      tocToggle.setAttribute('aria-expanded', String(!isOpen));
+      tocToggleLabel.textContent = isOpen ? '显示目录' : '隐藏目录';
+      toc.hidden = isOpen;
+    });
+
+    const tocLinks = Array.from(tocList.querySelectorAll('a'));
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        tocLinks.forEach((link) => link.classList.remove('is-active'));
+        tocLinks.find((link) => link.getAttribute('href') === `#${entry.target.id}`)?.classList.add('is-active');
+      });
+    }, { rootMargin: '-18% 0px -68% 0px', threshold: 0 });
+
+    headings.forEach((heading) => observer.observe(heading));
+  }
+
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
     button.addEventListener('click', async () => {
       const value = button.dataset.copy;

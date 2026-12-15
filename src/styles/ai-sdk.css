@@ -158,6 +158,52 @@ button { font-family: inherit; }
   margin: 0 auto;
   padding-top: 67px;
 }
+.article-toc-toggle {
+  position: fixed;
+  z-index: 20;
+  top: 50%;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  color: var(--ai-muted);
+  border: 1px solid var(--ai-line-strong);
+  background: rgba(251, 251, 247, .92);
+  box-shadow: 0 8px 22px rgba(31, 41, 50, .08);
+  font: 600 10px/1 var(--ai-mono);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color .2s ease, border-color .2s ease, background .2s ease;
+}
+.article-toc-toggle:hover, .article-toc-toggle:focus-visible,
+.article-toc-toggle[aria-expanded='true'] {
+  color: var(--ai-accent-deep);
+  border-color: var(--ai-accent);
+  background: var(--ai-surface);
+  outline: none;
+}
+.article-toc-toggle:disabled { opacity: .5; cursor: default; }
+.article-toc {
+  position: fixed;
+  z-index: 19;
+  top: 50%;
+  right: 18px;
+  width: min(250px, calc(100vw - 48px));
+  max-height: min(65vh, 560px);
+  overflow-y: auto;
+  padding: 18px;
+  border: 1px solid var(--ai-line);
+  background: rgba(251, 251, 247, .97);
+  box-shadow: 0 16px 38px rgba(31, 41, 50, .13);
+  transform: translateY(-50%);
+}
+.article-toc-inner { padding-top: 12px; border-top: 2px solid var(--ai-accent); }
+.article-toc-inner > span { color: var(--ai-muted); font: 600 9px/1.5 var(--ai-mono); letter-spacing: .08em; }
+.article-toc-list { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.article-toc-list li { margin: 0; }
+.article-toc-list a { display: block; color: var(--ai-muted); font: 500 11px/1.55 var(--ai-sans); transition: color .2s ease, padding .2s ease; }
+.article-toc-list a:hover, .article-toc-list a.is-active { padding-left: 5px; color: var(--ai-accent-deep); }
 .prose {
   max-width: 760px;
   margin: 0;
@@ -333,6 +379,8 @@ button { font-family: inherit; }
   .article-experiment { width: 100%; margin-top: 25px; }
   .article-copy { width: 100%; }
   .article-content-shell { padding-top: 46px; }
+  .article-toc-toggle { top: auto; right: 16px; bottom: 18px; transform: none; }
+  .article-toc { top: auto; right: 16px; bottom: 70px; width: calc(100vw - 32px); max-height: 58vh; transform: none; }
   .prose { font-size: 17px; line-height: 2; }
   .prose h2 { margin-top: 50px; padding-top: 21px; font-size: 1.45rem; }
   .prose h3 { margin-top: 34px; font-size: 1.1rem; }

@@ -55,6 +55,9 @@ Astro build, the comments container stores SQLite data, and the dedicated Cloudf
 Tunnel serves `www.fulafu.com`. The setup and backup commands are documented in
 `server/README.md`.
 
+Pushing to `master` automatically deploys the production site through the self-hosted
+GitHub Actions runner on `sv`.
+
 The GitHub Pages workflow remains available as a static fallback build. It does not
 hold comment data.
 

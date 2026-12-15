@@ -1,0 +1,41 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, x64, tend-production]
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Sync application files
+        run: |
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='node_modules/' \
+            --exclude='dist/' \
+            --exclude='.astro/' \
+            --exclude='.env' \
+            --exclude='server/.env' \
+            --exclude='server/data/' \
+            --exclude='server/backups/' \
+            --exclude='.music-originals/' \
+            --exclude='public/images/astronaut-svgrepo.svg' \
+            --exclude='public/images/astronaut-svgrepo.CREDITS.md' \
+            "$GITHUB_WORKSPACE/" /home/cyan/tend-live/
+
+      - name: Rebuild and restart services
+        working-directory: /home/cyan/tend-live
+        run: docker compose up -d --build
+
+      - name: Check comments API
+        run: curl --fail --silent --show-error http://127.0.0.1:13101/api/health

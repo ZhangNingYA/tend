@@ -32,3 +32,11 @@ Install `server/systemd/tend-comments-backup.service` and
 The production server uses `server/cloudflared.tend.yml` and
 `server/systemd/tend-web.service` to route the preview and production hostnames through
 the server's Cloudflare Tunnel.
+
+## Automatic deployment
+
+The `Deploy production` GitHub Actions workflow runs after a push to `master`. It uses the
+self-hosted runner registered on `sv`, synchronizes the application files to
+`/home/cyan/tend-live`, rebuilds the Compose services, and checks the comments API health
+endpoint. The server keeps `server/.env`, the SQLite data directory, and the backup
+directory outside the synchronized application files.

@@ -14,130 +14,136 @@ tags:
   - toolChoice
 ---
 
-## 01 · 这一节要解决什么问题
+## 01 · 模型怎么知道截图该贴到第几页？
 
-普通文本生成只需要模型返回文字。事务管理 Agent 还需要查询任务、读取日历、保存记录和调用外部服务。工具调用把“模型决定下一步”和“应用执行实际函数”连接起来。
+你只问了「task-001 进展如何？我下一步具体要做什么？」模型却回答「把 `streamText` 的运行截图贴到笔记第 7 页」。**第 7 页这个细节从哪里来？**
 
-本组实验使用一个内存函数模拟业务服务。函数本身不访问数据库，因此可以专注观察 AI SDK 发送的工具参数、执行时机、工具结果和后续模型步骤。
+从仓库根目录进入实验目录。`00` 检查配置，`01` 调用模型。运行时留意「第 7 页」第一次出现在哪一行。
 
-工具调用的完整过程可以画成下面的循环：
-
-```text
-用户请求
-  ↓
-模型选择工具并生成结构化参数
-  ↓
-AI SDK 校验参数
-  ↓
-应用执行 execute
-  ↓
-工具结果回到模型上下文
-  ↓
-模型生成最终文本，或继续调用另一个工具
+```bash
+cd examples/ai-sdk/tool-calling
+./run.sh 00
+./run.sh 01
 ```
 
-模型只负责提出工具调用。是否真的执行、执行函数能访问哪些资源、错误如何记录，都由应用控制。
+这是一次运行的主要输出，模型的措辞可能会变化。
 
-## 02 · 一个工具由哪些部分组成
+```text
+用户提问：task-001 进展如何？我下一步具体要做什么？
+模型步骤上限：2
 
-`tool` 至少包含描述、输入 schema 和执行函数：
+第 1 步 · 查询任务（tool-calls）
+模型请求：getTask({"taskId":"task-001"})
+本地 execute 返回： {
+  found: true,
+  taskId: 'task-001',
+  title: '整理 AI SDK 学习笔记',
+  status: '进行中',
+  nextAction: '把 streamText 的运行截图贴到笔记第 7 页'
+}
+
+第 2 步 · 生成回答（stop）
+模型文本：task-001「整理 AI SDK 学习笔记」目前进行中。你下一步需要把 `streamText` 的运行截图贴到笔记第 7 页。
+
+共 2 个模型步骤，1 次工具调用。
+```
+
+第一步，模型从问题里提取了 `task-001`。本地函数拿这个编号去查任务表，**页码第一次出现在 `nextAction` 里**。SDK 把这条查询结果连同前面的对话一起发给模型，第二步的回答就有了具体页码。
+
+## 02 · 只换编号，答案会跟着变吗？
+
+在同一个目录里，保持代码和问法不变，分别运行下面两条命令。
+
+```bash
+TASK_ID=task-002 ./run.sh 01
+TASK_ID=task-999 ./run.sh 01
+```
+
+| 编号 | 本地 `execute` 返回什么 | 在第二步核对什么 |
+|---|---|---|
+| `task-001` | 学习笔记，进行中 | 截图要贴到第 7 页 |
+| `task-002` | 差旅报销，待处理 | 3 张发票要交到 302 室 |
+| `task-999` | `found: false` | 回答应提醒你核对编号 |
+
+打开 `01-basic-tool.ts`，先看 `getTask`。文件开头的 `tasks` 数组只存了前两条任务。
 
 ```ts
-import { tool } from 'ai';
-import { z } from 'zod';
+const taskIdSchema = z.string().regex(/^task-\d{3}$/);
 
 const getTask = tool({
-  description: '根据任务编号查询任务。',
+  description: '根据任务编号查询任务标题、当前状态和下一步行动。',
   inputSchema: z.object({
-    taskId: z.string().describe('任务编号，例如 task-001'),
+    taskId: taskIdSchema.describe('从用户问题中原样提取的任务编号'),
   }),
   execute: async ({ taskId }) => {
-    return {
-      taskId,
-      status: 'in_progress',
-      nextAction: '完成 streamText 实验',
-    };
+    const task = tasks.find(item => item.taskId === taskId);
+    return task ? { found: true, ...task } : { found: false, taskId };
   },
 });
 ```
 
-`description` 会帮助模型判断什么时候使用工具。`inputSchema` 同时描述调用参数并校验模型生成的输入。`execute` 是应用真正执行的函数，它可以调用数据库、HTTP API 或本地服务。
+`description` 告诉模型工具能做什么。`inputSchema` 告诉模型需要提供哪些参数，SDK 也用它校验模型生成的参数。第一次请求会带上这些信息，任务表和 `execute` 的实现都留在本地。
 
-`execute` 返回的值会成为工具结果。返回值应当是后续模型真正需要的信息，避免把内部凭证、无关字段和过大的原始响应全部传回上下文。
+`task-999` 正好能说明校验和查询的区别。它符合 `task-` 加三位数字的格式，所以 SDK 会执行 `execute`。`find` 查不到记录，函数就返回 `found: false`。这次查询正常完成了，后面的 `03-tool-error.ts` 才会演示函数抛出异常的情况。
 
-## 03 · 第一个基础工具调用
+## 03 · 一次工具调用为什么有两个模型步骤？
 
-`01-basic-tool.ts` 注册工具并调用 `generateText`：
+做个对照。先预测一下，如果只允许模型生成一次，终端还能看到「第 7 页」吗？
+
+```bash
+QUERY_ONLY=1 ./run.sh 01
+./run.sh 01
+```
+
+两次运行都能看到 `execute` 返回的页码。第一条命令到这里就停了，第二条命令还会让模型读到查询结果，再回答用户。**一次模型生成和它触发的本地工具执行合起来算一步。**
+
+`01-basic-tool.ts` 用 `onStepEnd` 在每一步结束时打印日志。想在 `generateText` 返回后回看同一次运行，可以在 `printUsage(result)` 前加上这几行。
 
 ```ts
+const firstStep = result.steps[0];
+console.log(firstStep.toolCalls[0]?.input);    // 模型给的参数
+console.log(firstStep.toolResults[0]?.output); // 本地函数返回的数据
+console.log(result.steps[1]?.text);            // 只跑一步时是 undefined
+```
+
+`result.text` 取最后一步的文本。第一步有时会附带一句「我查一下」，有时文本为空。判断工具有没有执行成功，可以直接看这一步的 `toolResults`。
+
+## 04 · 谁决定什么时候调用工具？
+
+实验里由应用指定第一步使用 `getTask`，模型负责从用户问题里提取编号。第二步已经有了查询结果，应用把工具选择设为 `'none'`，让模型专心回答。下面摘出控制这两步的配置。
+
+```ts
+const stepLimit = process.env.QUERY_ONLY === '1' ? 1 : 2;
+
 const result = await generateText({
   model: createModel(),
   tools: { getTask },
-  stopWhen: isStepCount(3),
+  prompt,
+  stopWhen: isStepCount(stepLimit),
   prepareStep({ stepNumber }) {
     if (stepNumber === 0) {
       return { toolChoice: { type: 'tool', toolName: 'getTask' } };
     }
-
-    return { toolChoice: 'auto' };
+    return { toolChoice: 'none' };
   },
-  prompt: '请查询 task-001 的任务状态，并用一句话告诉我下一步行动。',
 });
 ```
 
-结果中最重要的字段有：
+`prepareStep` 在每次模型请求前运行。代码中的 `stepNumber` 从 `0` 开始，终端显示时加了 `1`。如果只在顶层强制调用 `getTask`，后续步骤也会继承这个设置，模型就可能重复查询。下一个实验 `02-tool-events.ts` 在第二步使用 `'auto'`，让模型自行决定是否再调用工具。
 
-```ts
-console.log(result.text);
-console.log(result.toolCalls);
-console.log(result.toolResults);
-console.log(result.steps.length);
-```
+## 05 · `stopWhen` 控制哪一步结束？
 
-当前配置使用 `gpt-6-luna` 和 Responses API，已经实际观察到两步结果。第一步包含 `getTask` 调用和本地函数返回值，第二步生成最终中文回答。
+在这个项目里，省略 `stopWhen` 等同于设置 `isStepCount(1)`，对应刚才的 `QUERY_ONLY=1`。实验默认把上限调到 `2`，给查询后的回答留出一步。
 
-运行：
+**上限只规定最多能走几步。** 本实验用 `toolChoice` 要求第一步查询。如果把第一步也改成 `'auto'`，模型就可以直接回答，流程也可能在第一步结束。
 
-```bash
-./run.sh 01
-```
+| 你想控制什么 | 对应设置 |
+|---|---|
+| 当前这一步能调用哪个工具 | `toolChoice`，可在 `prepareStep` 里逐步调整 |
+| 整个流程最多生成几步 | `stopWhen: isStepCount(stepLimit)` |
+| 每次模型生成最多输出多少 token | `maxOutputTokens` |
 
-也可以进入实验目录后运行：
-
-```bash
-cd examples/ai-sdk/tool-calling
-npx tsx 01-basic-tool.ts
-```
-
-## 04 · 为什么 `toolChoice` 要按步骤设置
-
-`toolChoice` 可以强制模型调用某一个工具。它适合让教学实验稳定进入工具流程，也适合某些必须调用内部函数的业务步骤。
-
-如果在 `generateText` 顶层一直设置：
-
-```ts
-toolChoice: { type: 'tool', toolName: 'getTask' }
-```
-
-这个设置会继续影响工具结果之后的模型请求。模型已经拿到工具结果并准备输出普通文本时，SDK 仍会要求它再次调用 `getTask`，容易出现“没有调用 required tool”的错误。
-
-实验使用 `prepareStep` 只在第 0 步强制工具调用，后续步骤返回 `toolChoice: 'auto'`。这是多步骤 Agent Loop 中的重要配置方式。
-
-如果业务只需要工具结果，不需要最终文本，也可以使用 `stopWhen: hasToolCall('getTask')` 在工具调用完成后停止。学习阶段使用 `isStepCount(3)` 更容易观察工具调用和最终回答两个步骤。
-
-## 05 · `stopWhen` 如何限制 Agent Loop
-
-只要工具执行后仍允许模型继续生成，`generateText` 就可能进入下一步。`stopWhen` 为循环设置停止条件：
-
-```ts
-import { hasToolCall, isStepCount } from 'ai';
-
-stopWhen: isStepCount(3)
-```
-
-`isStepCount(3)` 表示最多执行三次模型步骤。`hasToolCall('getTask')` 表示观察到指定工具调用后停止。生产代码还可以根据业务状态编写更具体的停止条件。
-
-步骤上限需要和工具权限一起设计。上限过大可能产生重复调用和额外费用。上限过小可能在工具结果返回后没有机会生成最终答复。
+如果业务只需要拿到任务数据，还可以用 `stopWhen: hasToolCall('getTask')`，在出现这次工具调用的步骤结束后停止。
 
 ## 06 · 生命周期回调和可观测性
 
@@ -218,7 +224,7 @@ result.steps[0].content;
 | 编号 | 文件 | 学习目标 |
 |---|---|---|
 | `00` | `00-config-check.ts` | 检查配置，不调用模型 |
-| `01` | `01-basic-tool.ts` | 完成一次基础工具调用 |
+| `01` | `01-basic-tool.ts` | 对照只查询和查询后回答，追踪参数和返回值 |
 | `02` | `02-tool-events.ts` | 记录工具执行生命周期 |
 | `03` | `03-tool-error.ts` | 观察工具错误传播 |
 | `04` | `04-multi-step-agent.ts` | 编排多个工具和最终总结 |

@@ -1,0 +1,128 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import { sharedChat } from '../data/sharedChat';
+
+const urlPattern = /(https?:\/\/[^\s)\]>]+)/g;
+const linkify = (text: string) => text.split(urlPattern);
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <BaseHead
+      title={`${sharedChat.title} · 对话复制`}
+      description="从 ChatGPT 分享链接复制的对话内容"
+    />
+    <style>
+      :global(:root) {
+        --chat-ink: #1f2933;
+        --chat-muted: #6b7280;
+        --chat-line: #e5e7eb;
+        --chat-bg: #f7f8fa;
+        --chat-accent: #2563eb;
+      }
+      :global(body) {
+        background: var(--chat-bg);
+        color: var(--chat-ink);
+        font-family: var(--font-atkinson), system-ui, sans-serif;
+      }
+      .page {
+        width: min(920px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 48px 0 72px;
+      }
+      .header {
+        margin-bottom: 28px;
+      }
+      .eyebrow {
+        color: var(--chat-muted);
+        font-size: 0.82rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 8px 0 14px;
+        font-size: clamp(1.8rem, 4vw, 2.6rem);
+        letter-spacing: -0.03em;
+      }
+      .source {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--chat-accent);
+        font-size: 0.95rem;
+        overflow-wrap: anywhere;
+      }
+      .conversation {
+        display: grid;
+        gap: 16px;
+      }
+      .message {
+        border: 1px solid var(--chat-line);
+        border-radius: 16px;
+        padding: 20px 22px;
+        background: #fff;
+        box-shadow: 0 8px 24px rgb(15 23 42 / 4%);
+      }
+      .message.user {
+        background: #eef5ff;
+        border-color: #dbeafe;
+      }
+      .role {
+        margin-bottom: 10px;
+        color: var(--chat-muted);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+      .body {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        line-height: 1.75;
+        font-size: 1rem;
+      }
+      .body a {
+        color: var(--chat-accent);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .footer {
+        margin-top: 28px;
+        color: var(--chat-muted);
+        font-size: 0.9rem;
+      }
+      @media (max-width: 600px) {
+        .page { padding-top: 28px; }
+        .message { padding: 16px; border-radius: 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="header">
+        <div class="eyebrow">Copied conversation</div>
+        <h1>{sharedChat.title}</h1>
+        <a class="source" href={sharedChat.sourceUrl} target="_blank" rel="noopener noreferrer">
+          查看原始分享链接 ↗
+        </a>
+      </header>
+
+      <section class="conversation" aria-label="对话内容">
+        {sharedChat.messages.map((message) => (
+          <article class={`message ${message.role}`}>
+            <div class="role">{message.role === 'user' ? '用户' : 'ChatGPT'}</div>
+            <div class="body">
+              {linkify(message.content).map((part) =>
+                part.match(urlPattern) ? (
+                  <a href={part} target="_blank" rel="noopener noreferrer">{part}</a>
+                ) : part
+              )}
+            </div>
+          </article>
+        ))}
+      </section>
+
+      <p class="footer">此页面是对原分享对话的静态复制，原始链接仍保留在页面顶部。</p>
+    </main>
+  </body>
+</html>
